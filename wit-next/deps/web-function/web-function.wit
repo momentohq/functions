@@ -1,0 +1,97 @@
+package momento:web-function@2.0.0;
+
+interface types {
+    use momento:bytes/bytes@2.0.0.{buffer, fields};
+
+    variant method { get, head, post, put, delete, patch, options, connect, trace, other(string) }
+
+    record header {
+        name: string,
+        value: string,
+    }
+
+    // Headers are bounded by the host's http header list size.
+    record request {
+        invocation-id: string,
+        method: method,
+        // Relative to the function's base URL: /my-function/foo/bar -> "foo/bar".
+        // Empty at the base URL.
+        path: string,
+        // Names are matched case-insensitively.
+        headers: fields,
+        // Names are matched exactly.
+        query: fields,
+        token-metadata: option<string>,
+        // May still be arriving. Pass it unread to an outbound http call or
+        // `responder.send` and it streams through.
+        body: buffer,
+    }
+}
+
+interface response {
+    use momento:bytes/bytes@2.0.0.{data, stream-error};
+    use types.{header};
+
+    variant response-error {
+        // The client stopped listening. Nothing more will be delivered.
+        disconnected,
+        // This invocation can't stream, use `send` instead
+        streaming-unsupported,
+        // Input the host rejected. The message names the field and why.
+        invalid(string),
+        // A frame exceeded the per-frame byte limit.
+        too-large(u32),
+        // A data::buffer body failed partway through.
+        source(stream-error),
+    }
+
+    // Answers the request. Each method consumes it.
+    // Dropped without responding -> 500.
+    resource responder {
+        // A data::buffer body streams through as it arrives.
+        send: static func(this: responder, status: u16, headers: list<header>, body: data) -> result<_, response-error>;
+
+        // Commits status + headers.
+        send-stream: static func(this: responder, status: u16, headers: list<header>) -> result<body-writer, response-error>;
+
+        // Commits the SSE head (text/event-stream, no-cache, keep-alive).
+        sse: static func(this: responder) -> result<sse-writer, response-error>;
+    }
+
+    // Dropped without `finish` -> the response is aborted, so the client sees
+    // a truncated body as an error rather than a complete one.
+    resource body-writer {
+        // A data::buffer streams through as it arrives.
+        write: func(data: data) -> result<_, response-error>;
+
+        // Ends the body cleanly.
+        finish: static func(this: body-writer) -> result<_, response-error>;
+    }
+
+    // Dropped without `close` or `fail` -> same as `fail(500, ...)`.
+    resource sse-writer {
+        // `event`/`event-id`: no \n, \r or NUL, <= 512 bytes.
+        // `data`: utf-8, <= 1MiB; newlines become multiple `data:` lines.
+        // At least one of `event` or `data` is required.
+        send: func(event: option<string>, event-id: option<string>, data: option<data>) -> result<_, response-error>;
+
+        // Emits a final `http-error` event (`HTTP <status>: <message>`,
+        // truncated to 1MiB) and closes.
+        fail: static func(this: sse-writer, status: u16, message: string);
+
+        // Ends the stream cleanly.
+        close: static func(this: sse-writer) -> result<_, response-error>;
+    }
+}
+
+interface handler {
+    use types.{request};
+    use response.{responder};
+
+    handle: func(request: request, responder: responder);
+}
+
+world web {
+    import response;
+    export handler;
+}

@@ -1,0 +1,258 @@
+package momento:serverless-cache@1.0.0;
+
+// Operations against serverless caches. Functions aren't attached to
+// a cache, so every call names the cache it targets.
+interface types {
+    variant limit {
+        // Too many operations per second against this cache.
+        request-rate,
+        // Too many bytes per second against this cache.
+        throughput,
+        // The item exceeded the cache's item size limit, in bytes.
+        item-size(u64),
+    }
+
+    /// An error occurred while making the call.
+    variant error {
+        // No cache with this name exists in the function's account.
+        cache-not-found,
+        // The function's execution role doesn't allow this operation on this cache.
+        permission-denied(string),
+        limit-exceeded(limit),
+        invalid-argument(string),
+        failed-precondition(string),
+        timeout,
+        request-cancelled,
+        internal-error,
+    }
+}
+
+interface cache-scalar {
+    use momento:bytes/bytes@2.0.0.{buffer, data};
+    use types.{error};
+
+    /// Condition for set-if operations.
+    variant set-if-condition {
+        /// Set only if the key already exists.
+        present,
+        /// Set only if the key exists and its value is not equal to the provided value.
+        present-and-not-equal(data),
+        /// Set only if the key does not exist.
+        absent,
+        /// Set only if the key exists and its value equals the provided value.
+        equal(data),
+        /// Set if the key does not exist, or if it exists and its value equals the provided value.
+        absent-or-equal(data),
+        /// Set only if the key exists and its value is not equal to the provided value.
+        not-equal(data),
+    }
+
+    /// Result of a set-if operation.
+    variant set-if-result {
+        /// The value was stored.
+        stored,
+        /// The value was not stored because the condition was not met.
+        not-stored,
+    }
+
+    /// Condition for set-if-hash operations (comparing hashes instead of full values).
+    variant set-if-hash-condition {
+        /// Set only if the key exists and the hash of its current value does not match the provided hash.
+        present-and-not-hash-equal(data),
+        /// Set only if the key exists and the hash of its current value matches the provided hash.
+        present-and-hash-equal(data),
+        /// Set if the key does not exist, or if it exists and the hash of its current value matches the provided hash.
+        absent-or-hash-equal(data),
+        /// Set if the key does not exist, or if it exists and the hash of its current value does not match the provided hash.
+        absent-or-not-hash-equal(data),
+        /// Unconditionally set the value.
+        unconditional,
+    }
+
+    /// Result of a set-if-hash operation.
+    variant set-if-hash-result {
+        /// The value was stored. Contains the hash computed on the newly stored value.
+        stored(list<u8>),
+        /// The value was not stored because the condition was not met.
+        not-stored,
+    }
+
+    /// Result of a get-with-hash operation. Contains both the value and its hash.
+    record get-with-hash-found {
+        /// The value stored at the key.
+        value: buffer,
+        /// The hash of the value.
+        hash: list<u8>,
+    }
+
+    /// Result of a get-with-hash operation.
+    variant get-with-hash-result {
+        /// The key was found. Contains the value and its hash.
+        found(get-with-hash-found),
+        /// The key was not found.
+        missing,
+    }
+
+    get: func(cache-name: string, key: data) -> result<option<buffer>, error>;
+    get-with-hash: func(cache-name: string, key: data) -> result<get-with-hash-result, error>;
+    set: func(cache-name: string, key: data, value: data, ttl-milliseconds: u64) -> result<_, error>;
+    set-if: func(cache-name: string, key: data, value: data, ttl-milliseconds: u64, condition: set-if-condition) -> result<set-if-result, error>;
+    set-if-hash: func(cache-name: string, key: data, value: data, ttl-milliseconds: u64, condition: set-if-hash-condition) -> result<set-if-hash-result, error>;
+    delete: func(cache-name: string, key: data) -> result<_, error>;
+}
+
+interface cache-list {
+    use momento:bytes/bytes@2.0.0.{buffer, data};
+    use types.{error};
+
+    record pop-found {
+        value: buffer,
+        list-length: u32,
+    }
+
+    record list-range {
+        begin-index: u32,
+        count: u32,
+    }
+
+    record list-ranges {
+        ranges: list<list-range>,
+    }
+
+    variant pop-response {
+        found(pop-found),
+        missing,
+    }
+
+    variant erase-range {
+        all,
+        ranges(list-ranges),
+    }
+
+    variant erase-response {
+        /// Length of list after erasing
+        found(u32),
+        missing,
+    }
+
+    variant remove-response {
+        /// Length of list after erasing
+        found(u32),
+        missing,
+    }
+
+    variant remove-range {
+        all-elements-with-value(data),
+    }
+
+    variant start-index {
+        unbounded,
+        inclusive(s32),
+    }
+
+    variant end-index {
+        unbounded,
+        exclusive(s32),
+    }
+
+    variant fetch-response {
+        found(list<buffer>),
+        missing,
+    }
+
+    variant length-response {
+        /// Length of list
+        found(u32),
+        missing,
+    }
+
+    variant retain-response {
+        /// Length of list after the operation is completed
+        found(u32),
+        missing,
+    }
+
+    list-push-front: func(
+        cache-name: string,
+        list-name: data,
+        value: data,
+        ttl-milliseconds: u64,
+        refresh-ttl: bool,
+        truncate-back-to-size: u32
+    ) -> result<u32, error>;
+
+    list-push-back: func(
+        cache-name: string,
+        list-name: data,
+        value: data,
+        ttl-milliseconds: u64,
+        refresh-ttl: bool,
+        truncate-front-to-size: u32
+    ) -> result<u32, error>;
+
+    list-pop-front: func(
+        cache-name: string,
+        list-name: data
+    ) -> result<pop-response, error>;
+
+    list-pop-back: func(
+        cache-name: string,
+        list-name: data
+    ) -> result<pop-response, error>;
+
+    list-erase: func(
+        cache-name: string,
+        list-name: data,
+        range: erase-range
+    ) -> result<erase-response, error>;
+
+    list-remove: func(
+        cache-name: string,
+        list-name: data,
+        range: remove-range
+    ) -> result<remove-response, error>;
+
+    list-fetch: func(
+        cache-name: string,
+        list-name: data,
+        start: start-index,
+        end: end-index
+    ) -> result<fetch-response, error>;
+
+    list-length: func(
+        cache-name: string,
+        list-name: data
+    ) -> result<length-response, error>;
+
+    list-concatenate-front: func(
+        cache-name: string,
+        list-name: data,
+        values: list<data>,
+        ttl-milliseconds: u64,
+        refresh-ttl: bool,
+        truncate-back-to-size: u32
+    ) -> result<u32, error>;
+
+    list-concatenate-back: func(
+        cache-name: string,
+        list-name: data,
+        values: list<data>,
+        ttl-milliseconds: u64,
+        refresh-ttl: bool,
+        truncate-front-to-size: u32
+    ) -> result<u32, error>;
+
+    list-retain: func(
+        cache-name: string,
+        list-name: data,
+        start: start-index,
+        end: end-index,
+        ttl-milliseconds: u64,
+        refresh-ttl: bool
+    ) -> result<retain-response, error>;
+}
+
+world imports {
+    import cache-scalar;
+    import cache-list;
+}

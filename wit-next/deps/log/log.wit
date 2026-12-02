@@ -1,0 +1,27 @@
+package momento:log@2.0.0;
+
+// Destinations and levels come from the function's control-plane
+// configuration and apply from the start of every invocation. Guest stdout
+// and stderr are also logged, at info and error.
+interface logging {
+    enum level {
+        trace,
+        debug,
+        info,
+        warn,
+        error,
+    }
+
+    // The most verbose level any configured destination accepts, or none when
+    // logging is off. Lets the guest skip formatting messages `log` would drop.
+    max-level: func() -> option<level>;
+
+    // Dropped below the configured level, or past the function's log rate limit.
+    // We still have this here because the host *has* to have a way to accept the incoming
+    // logs from the guest memory space
+    log: func(level: level, message: string);
+}
+
+world imports {
+    import logging;
+}

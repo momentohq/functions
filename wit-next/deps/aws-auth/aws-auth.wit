@@ -1,0 +1,39 @@
+package momento:aws-auth@2.0.0;
+
+interface aws-auth {
+    variant auth-error {
+        unauthorized(string),
+    }
+
+    // Credentials from an IAM role Momento federates into.
+    resource credentials-provider {
+        constructor(role-arn: string, region: string) -> result<credentials-provider, auth-error>;
+    }
+
+    /// How a client retries failed AWS calls.
+    variant retry-policy {
+        /// One attempt.
+        disabled,
+        /// Standard mode, 3 attempts.
+        standard,
+        custom(retry-config),
+    }
+
+    /// Standard-mode retries with exponential backoff and jitter.
+    record retry-config {
+        /// Total attempts including the first; 1..=10.
+        max-attempts: u32,
+        /// At most `max-backoff-milliseconds`.
+        initial-backoff-milliseconds: u32,
+        /// At most 20000.
+        max-backoff-milliseconds: u32,
+    }
+
+    variant retry-policy-error {
+        invalid(string),
+    }
+}
+
+world imports {
+    import aws-auth;
+}

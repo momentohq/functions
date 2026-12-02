@@ -1,0 +1,42 @@
+package momento:bytes@2.0.0;
+
+interface bytes {
+    // Why a buffer's source failed partway through.
+    variant stream-error {
+        // The call's deadline expired while the source was still arriving.
+        timed-out,
+        // The sender stopped before finishing (client disconnect, upstream reset).
+        interrupted,
+        // Any other failure. The message is safe to log.
+        failed(string),
+    }
+
+    resource buffer {
+        // Bytes `read` can return right now without waiting.
+        available: func() -> u32;
+
+        // Up to `max-size`, never empty. `ok(none)` is EOF.
+        // Bytes that made it before failure get returned first, but after that
+        // every call will return the same error
+        read: func(max-size: u32) -> result<option<list<u8>>, stream-error>;
+
+        skip: func(size: u32);
+    }
+
+    variant data {
+        buffer(buffer),
+        bytes(list<u8>),
+    }
+
+    // Read-only name/value pairs held by the host. Nothing is copied into the
+    // guest until a method asks for it, and every method can be called again.
+    resource fields {
+        // Every value for `name`, in arrival order. Empty if absent.
+        get: func(name: string) -> list<list<u8>>;
+        entries: func() -> list<tuple<string, list<u8>>>;
+    }
+}
+
+world imports {
+    import bytes;
+}

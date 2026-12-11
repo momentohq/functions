@@ -1,16 +1,20 @@
-package momento:valkey@2.0.0;
+package momento:valkey@3.0.0;
 
-// Momento host support for talking to valkey clusters from Functions
+// Momento host support for talking to valkey clusters and databases from Functions
 interface valkey {
     use momento:bytes/bytes@2.0.0.{buffer, data};
 
     // An error from valkey
     variant valkey-error {
-        // No cluster with this name exists in the function's account.
+        // No managed cluster with this name exists in the function's account.
         cluster-not-found,
-        // The function's execution role doesn't allow access to this cluster.
+        // No database with this name exists in any capacity pool in the function's account.
+        database-not-found,
+        // The command name is unknown or unsupported, or its arguments are malformed.
+        invalid-command(string),
+        // The command is not enabled, or the caller lacks permission to run it.
         permission-denied(string),
-        // The cluster didn't answer within the allotted time.
+        // Valkey didn't answer within the allotted time.
         timeout,
         // The request failed for some other reason.
         other(string),
@@ -21,7 +25,7 @@ interface valkey {
         // The command name to execute
         command: string,
         // These are passed as you pass them. Mind your types and encodings,
-        // as correctness is between you and the valkey cluster.
+        // as correctness is between you and valkey.
         arguments: list<data>,
     }
 
@@ -53,15 +57,22 @@ interface valkey {
         simple-error(string),
     }
 
-    // A client to a valkey cluster
-    resource cluster-client {
-        // Execute a command against the cluster
+    // A client to a valkey cluster or database
+    resource client {
+        // Execute a command
         // Only request/reply commands are supported here.
+        //
+        // On a database client, valkey's own error replies (e.g. WRONGTYPE)
+        // come back as `value::simple-error`, not as an `Err`.
         command: func(command: command) -> result<value, valkey-error>;
     }
 
-    // Get a client to the cluster in your account with this name
-    get-managed-cluster-client: func(cluster-name: string) -> result<cluster-client, valkey-error>;
+    // Get a client to the managed cluster in your account with this name
+    get-managed-cluster-client: func(cluster-name: string) -> result<client, valkey-error>;
+
+    // Get a client to the database in your account with this name. Database names
+    // are unique across all of the account's capacity pools.
+    get-database-client: func(database-name: string) -> result<client, valkey-error>;
 }
 
 world imports {

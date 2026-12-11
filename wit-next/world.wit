@@ -13,7 +13,7 @@ world host {
     include momento:log/imports@2.0.0;
     include momento:serverless-cache/imports@1.0.0;
     include momento:token/imports@1.0.0;
-    include momento:valkey/imports@2.0.0;
+    include momento:valkey/imports@3.0.0;
 }
 
 // One world per function kind, each exporting only its own entry point.

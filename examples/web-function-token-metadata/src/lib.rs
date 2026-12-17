@@ -4,7 +4,7 @@
 //! and retrieve it here.
 
 use momento_functions_bytes::{Data, encoding::Json};
-use momento_functions_guest_web::{WebEnvironment, invoke};
+use momento_functions_guest_web::{WebRequest, invoke};
 
 #[derive(serde::Serialize)]
 struct Response {
@@ -12,8 +12,8 @@ struct Response {
 }
 
 invoke!(token_metadata);
-fn token_metadata(_: Data) -> Json<Response> {
-    match WebEnvironment::load().token_metadata() {
+fn token_metadata(request: WebRequest<Data>) -> Json<Response> {
+    match request.token_metadata() {
         Some(metadata) => Json(Response {
             message: format!("Token metadata provided: {metadata}"),
         }),

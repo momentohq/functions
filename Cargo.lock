@@ -118,65 +118,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "877a4ace8713b0bcf2a4e7eec82529c029f1d0619886d18145fea96c3ffe5c0f"
 
 [[package]]
-name = "example-cache-scalar"
-version = "0.0.0"
-dependencies = [
- "momento-functions-bytes",
- "momento-functions-cache",
- "momento-functions-guest-web",
-]
-
-[[package]]
-name = "example-dynamodb-accelerator"
-version = "0.0.0"
-dependencies = [
- "log",
- "momento-functions-bytes",
- "momento-functions-cache",
- "momento-functions-guest-web",
- "momento-functions-host-log",
- "momento-functions-http",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "example-dynamodb-cache-core"
-version = "0.0.0"
-dependencies = [
- "log",
- "momento-functions-cache",
- "momento-functions-guest-web",
- "momento-functions-http",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "example-dynamodb-cache-federated"
-version = "0.0.0"
-dependencies = [
- "example-dynamodb-cache-core",
- "log",
- "momento-functions-bytes",
- "momento-functions-guest-web",
- "momento-functions-host-log",
- "momento-functions-http",
-]
-
-[[package]]
-name = "example-dynamodb-cache-proxy"
-version = "0.0.0"
-dependencies = [
- "example-dynamodb-cache-core",
- "log",
- "momento-functions-bytes",
- "momento-functions-guest-web",
- "momento-functions-host-log",
- "momento-functions-http",
-]
-
-[[package]]
 name = "example-environment-variables"
 version = "0.0.0"
 dependencies = [
@@ -186,17 +127,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "example-fine-foods-embeddings"
+name = "example-event-function"
 version = "0.0.0"
 dependencies = [
- "itertools",
- "log",
  "momento-functions-bytes",
- "momento-functions-guest-web",
- "momento-functions-host-log",
- "momento-functions-http",
+ "momento-functions-guest-event",
+]
+
+[[package]]
+name = "example-event-function-json"
+version = "0.0.0"
+dependencies = [
+ "momento-functions-bytes",
+ "momento-functions-guest-event",
  "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -208,28 +152,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "example-logging"
-version = "0.0.0"
-dependencies = [
- "log",
- "momento-functions-bytes",
- "momento-functions-guest-web",
- "momento-functions-host-log",
- "serde",
-]
-
-[[package]]
-name = "example-logging-extended"
-version = "0.0.0"
-dependencies = [
- "log",
- "momento-functions-bytes",
- "momento-functions-guest-web",
- "momento-functions-host-log",
- "serde",
-]
-
-[[package]]
 name = "example-reading-and-sending-headers"
 version = "0.0.0"
 dependencies = [
@@ -237,196 +159,6 @@ dependencies = [
  "momento-functions-bytes",
  "momento-functions-guest-web",
  "serde",
-]
-
-[[package]]
-name = "example-s3-get"
-version = "0.0.0"
-dependencies = [
- "log",
- "momento-functions-aws-auth",
- "momento-functions-aws-s3",
- "momento-functions-bytes",
- "momento-functions-guest-web",
- "momento-functions-host-log",
- "serde",
-]
-
-[[package]]
-name = "example-s3-put"
-version = "0.0.0"
-dependencies = [
- "log",
- "momento-functions-aws-auth",
- "momento-functions-aws-s3",
- "momento-functions-bytes",
- "momento-functions-guest-web",
- "momento-functions-host-log",
- "serde",
-]
-
-[[package]]
-name = "example-secrets-manager-get"
-version = "0.0.0"
-dependencies = [
- "log",
- "momento-functions-aws-auth",
- "momento-functions-aws-secrets-manager",
- "momento-functions-bytes",
- "momento-functions-guest-web",
- "momento-functions-host-log",
- "serde",
-]
-
-[[package]]
-name = "example-spawn-function"
-version = "0.0.0"
-dependencies = [
- "momento-functions-bytes",
- "momento-functions-guest-spawn",
-]
-
-[[package]]
-name = "example-spawn-function-json"
-version = "0.0.0"
-dependencies = [
- "momento-functions-bytes",
- "momento-functions-guest-spawn",
- "serde",
-]
-
-[[package]]
-name = "example-sse-proxy"
-version = "0.0.0"
-dependencies = [
- "momento-functions-bytes",
- "momento-functions-guest-web",
- "momento-functions-http",
-]
-
-[[package]]
-name = "example-token-vending-machine"
-version = "0.0.0"
-dependencies = [
- "log",
- "momento-functions-bytes",
- "momento-functions-guest-web",
- "momento-functions-host-log",
- "momento-functions-token",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "example-turbopuffer-index"
-version = "0.0.0"
-dependencies = [
- "itertools",
- "log",
- "momento-functions-bytes",
- "momento-functions-guest-web",
- "momento-functions-host-log",
- "momento-functions-http",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "example-turbopuffer-index-articles"
-version = "0.0.0"
-dependencies = [
- "itertools",
- "log",
- "momento-functions-bytes",
- "momento-functions-guest-web",
- "momento-functions-host-log",
- "momento-functions-http",
- "serde",
- "serde_json",
- "tiktoken-rs",
-]
-
-[[package]]
-name = "example-turbopuffer-recommend-articles"
-version = "0.0.0"
-dependencies = [
- "log",
- "momento-functions-bytes",
- "momento-functions-cache",
- "momento-functions-guest-web",
- "momento-functions-host-log",
- "momento-functions-http",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "example-turbopuffer-search"
-version = "0.0.0"
-dependencies = [
- "log",
- "momento-functions-bytes",
- "momento-functions-cache",
- "momento-functions-guest-web",
- "momento-functions-host-log",
- "momento-functions-http",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "example-turbopuffer-search-articles"
-version = "0.0.0"
-dependencies = [
- "log",
- "momento-functions-bytes",
- "momento-functions-cache",
- "momento-functions-guest-web",
- "momento-functions-host-log",
- "momento-functions-http",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "example-valkey-cluster-vector-index"
-version = "0.0.0"
-dependencies = [
- "log",
- "momento-functions-bytes",
- "momento-functions-guest-web",
- "momento-functions-host-log",
- "momento-functions-valkey",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "example-valkey-cluster-vector-search"
-version = "0.0.0"
-dependencies = [
- "log",
- "momento-functions-bytes",
- "momento-functions-guest-web",
- "momento-functions-host-log",
- "momento-functions-http",
- "momento-functions-valkey",
- "serde",
- "serde_json",
- "sha2",
-]
-
-[[package]]
-name = "example-valkey-vector-embeddings"
-version = "0.0.0"
-dependencies = [
- "log",
- "momento-functions-bytes",
- "momento-functions-guest-web",
- "momento-functions-host-log",
- "momento-functions-http",
- "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -595,39 +327,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "momento-functions-aws-ddb"
-version = "0.27.1"
-dependencies = [
- "base64",
- "momento-functions-aws-auth",
- "momento-functions-bytes",
- "serde",
- "serde_json",
- "thiserror",
- "wit-bindgen",
-]
-
-[[package]]
-name = "momento-functions-aws-s3"
-version = "0.27.1"
-dependencies = [
- "momento-functions-aws-auth",
- "momento-functions-bytes",
- "thiserror",
- "wit-bindgen",
-]
-
-[[package]]
-name = "momento-functions-aws-secrets-manager"
-version = "0.27.1"
-dependencies = [
- "momento-functions-aws-auth",
- "momento-functions-bytes",
- "thiserror",
- "wit-bindgen",
-]
-
-[[package]]
 name = "momento-functions-bytes"
 version = "0.27.1"
 dependencies = [
@@ -637,34 +336,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "momento-functions-cache"
-version = "0.27.1"
-dependencies = [
- "momento-functions-bytes",
- "serde",
- "serde_json",
- "thiserror",
- "wit-bindgen",
-]
-
-[[package]]
-name = "momento-functions-cache-list"
-version = "0.27.1"
-dependencies = [
- "momento-functions-bytes",
- "momento-functions-collections-common",
- "serde",
- "serde_json",
- "thiserror",
- "wit-bindgen",
-]
-
-[[package]]
 name = "momento-functions-collections-common"
 version = "0.27.1"
 
 [[package]]
-name = "momento-functions-guest-spawn"
+name = "momento-functions-event"
+version = "0.27.1"
+dependencies = [
+ "momento-functions-bytes",
+ "thiserror",
+ "wit-bindgen",
+]
+
+[[package]]
+name = "momento-functions-guest-event"
 version = "0.27.1"
 dependencies = [
  "momento-functions-bytes",
@@ -680,6 +365,7 @@ dependencies = [
  "momento-functions-bytes",
  "serde",
  "serde_json",
+ "thiserror",
  "wit-bindgen",
 ]
 
@@ -706,17 +392,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "momento-functions-http"
-version = "0.27.1"
-dependencies = [
- "momento-functions-bytes",
- "serde",
- "serde_json",
- "thiserror",
- "wit-bindgen",
-]
-
-[[package]]
 name = "momento-functions-log"
 version = "0.27.1"
 dependencies = [
@@ -727,38 +402,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "momento-functions-spawn"
-version = "0.27.1"
-dependencies = [
- "momento-functions-bytes",
- "thiserror",
- "wit-bindgen",
-]
-
-[[package]]
 name = "momento-functions-token"
 version = "0.27.1"
 dependencies = [
  "serde",
  "serde_json",
- "thiserror",
- "wit-bindgen",
-]
-
-[[package]]
-name = "momento-functions-topic"
-version = "0.27.1"
-dependencies = [
- "momento-functions-bytes",
- "thiserror",
- "wit-bindgen",
-]
-
-[[package]]
-name = "momento-functions-valkey"
-version = "0.27.1"
-dependencies = [
- "momento-functions-bytes",
  "thiserror",
  "wit-bindgen",
 ]

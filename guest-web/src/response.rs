@@ -1,5 +1,4 @@
 use crate::IntoWebResponse;
-use crate::wit::exports::momento::web_function::guest_function_web::Response;
 use momento_functions_bytes::Data;
 use momento_functions_bytes::encoding::Encode;
 use std::error::Error;
@@ -50,6 +49,12 @@ impl Display for WebError {
     }
 }
 
+impl IntoWebResponse for WebError {
+    fn response(self) -> WebResponse {
+        self.response
+    }
+}
+
 /// A Result type for implementing functions. Allows you to use `?` within your function body
 /// to return a 500 with the error details.
 pub type WebResult<T> = Result<T, WebError>;
@@ -58,10 +63,10 @@ impl<R> IntoWebResponse for Result<R, WebError>
 where
     R: IntoWebResponse,
 {
-    fn response(self) -> Response {
+    fn response(self) -> WebResponse {
         match self {
             Ok(r) => r.response(),
-            Err(e) => e.response.response(),
+            Err(e) => e.response(),
         }
     }
 }
@@ -117,20 +122,22 @@ impl WebResponse {
         self.body = body;
         Ok(self)
     }
-}
 
-impl IntoWebResponse for WebResponse {
-    fn response(self) -> Response {
-        Response {
-            status: self.status,
-            headers: self.headers.into_iter().map(Into::into).collect(),
-            body: self.body.into(),
+    pub(crate) fn with_content(status: u16, content_type: &str, body: impl Into<Data>) -> Self {
+        Self {
+            status,
+            headers: vec![("content-type".to_string(), content_type.to_string())],
+            body: body.into(),
         }
+    }
+
+    pub(crate) fn into_parts(self) -> (u16, Vec<(String, String)>, Data) {
+        (self.status, self.headers, self.body)
     }
 }
 
-impl From<(String, String)> for crate::wit::momento::web_function::web_function_support::Header {
-    fn from((name, value): (String, String)) -> Self {
-        Self { name, value }
+impl IntoWebResponse for WebResponse {
+    fn response(self) -> WebResponse {
+        self
     }
 }

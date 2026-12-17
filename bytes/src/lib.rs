@@ -6,9 +6,11 @@
 //! This can improve performance for large buffers, when you're passing data through.
 
 mod data;
+mod fields;
 /// Internal module for WIT bindings.
 #[doc(hidden)]
 pub mod wit;
 
 pub use data::Data;
+pub use fields::Fields;
 pub mod encoding;

@@ -26,21 +26,15 @@ impl Data {
     /// For small buffers, this is inconsequential. For larger buffers, this may
     /// cause your function to run out of memory or to run slowly.
     ///
-    /// If the host's source fails partway through, this returns the bytes that
-    /// arrived before the failure. Use [`Data::try_into_bytes`] to see the failure
-    /// instead.
-    pub fn into_bytes(self) -> Vec<u8> {
-        self.data.into_bytes()
-    }
-
-    /// Like [`Data::into_bytes`], but fails if the host's source fails partway
-    /// through instead of returning the bytes that arrived before the failure.
+    /// Fails if the host's source fails partway through, rather than returning the
+    /// bytes that arrived before the failure.
     ///
     /// The error is [`std::io::ErrorKind::TimedOut`] if the call's deadline expired
-    /// while the data was still arriving, otherwise [`std::io::ErrorKind::Other`]
+    /// while the data was still arriving, [`std::io::ErrorKind::ConnectionReset`] if
+    /// the sender stopped before finishing, otherwise [`std::io::ErrorKind::Other`]
     /// carrying the host's message.
-    pub fn try_into_bytes(self) -> std::io::Result<Vec<u8>> {
-        self.data.try_into_bytes()
+    pub fn into_bytes(self) -> std::io::Result<Vec<u8>> {
+        self.data.into_bytes()
     }
 }
 
@@ -51,7 +45,8 @@ impl std::io::Read for Data {
     /// Returns `Ok(0)` when the stream is done.
     /// Returns `Err` if the host's source failed partway through, after the bytes that arrived
     /// before the failure: [`std::io::ErrorKind::TimedOut`] if the call's deadline expired
-    /// while the data was still arriving, otherwise [`std::io::ErrorKind::Other`] carrying
+    /// while the data was still arriving, [`std::io::ErrorKind::ConnectionReset`] if the
+    /// sender stopped before finishing, otherwise [`std::io::ErrorKind::Other`] carrying
     /// the host's message.
     #[allow(
         clippy::expect_used,
@@ -66,14 +61,19 @@ impl std::io::Read for Data {
                 }
                 Ok(bytes_to_read)
             }
-            Location::OnHost { resource } => match resource.try_read(buf.len() as u32)? {
-                Some(chunk) => {
-                    let bytes_read = chunk.len();
-                    buf[..bytes_read].copy_from_slice(&chunk);
-                    Ok(bytes_read)
+            Location::OnHost { resource } => {
+                if buf.is_empty() {
+                    return Ok(0);
                 }
-                None => Ok(0),
-            },
+                match resource.read(buf.len() as u32)? {
+                    Some(chunk) => {
+                        let bytes_read = chunk.len();
+                        buf[..bytes_read].copy_from_slice(&chunk);
+                        Ok(bytes_read)
+                    }
+                    None => Ok(0),
+                }
+            }
         }
     }
 }
@@ -83,6 +83,9 @@ impl From<crate::wit::momento::bytes::bytes::StreamError> for std::io::Error {
         match error {
             crate::wit::momento::bytes::bytes::StreamError::TimedOut => {
                 std::io::ErrorKind::TimedOut.into()
+            }
+            crate::wit::momento::bytes::bytes::StreamError::Interrupted => {
+                std::io::ErrorKind::ConnectionReset.into()
             }
             crate::wit::momento::bytes::bytes::StreamError::Failed(message) => {
                 std::io::Error::other(message)
@@ -94,14 +97,20 @@ impl From<crate::wit::momento::bytes::bytes::StreamError> for std::io::Error {
 impl From<crate::wit::momento::bytes::bytes::Data> for Data {
     fn from(value: crate::wit::momento::bytes::bytes::Data) -> Self {
         match value {
-            crate::wit::momento::bytes::bytes::Data::Value(buffer) => Self {
+            crate::wit::momento::bytes::bytes::Data::Bytes(buffer) => Self {
                 data: Location::Inline {
                     buffer: buffer.into(),
                 },
             },
-            crate::wit::momento::bytes::bytes::Data::Buffer(resource) => Self {
-                data: Location::OnHost { resource },
-            },
+            crate::wit::momento::bytes::bytes::Data::Buffer(resource) => resource.into(),
+        }
+    }
+}
+
+impl From<crate::wit::momento::bytes::bytes::Buffer> for Data {
+    fn from(resource: crate::wit::momento::bytes::bytes::Buffer) -> Self {
+        Self {
+            data: Location::OnHost { resource },
         }
     }
 }
@@ -155,25 +164,12 @@ enum Location {
     },
 }
 impl Location {
-    fn into_bytes(self) -> Vec<u8> {
-        match self {
-            Location::Inline { buffer } => buffer.into(),
-            Location::OnHost { resource } => {
-                let mut buffer = Vec::with_capacity(resource.remaining() as usize);
-                while let Some(chunk) = resource.read(resource.remaining().max(16384)) {
-                    buffer.extend(chunk);
-                }
-                buffer
-            }
-        }
-    }
-
-    fn try_into_bytes(self) -> std::io::Result<Vec<u8>> {
+    fn into_bytes(self) -> std::io::Result<Vec<u8>> {
         match self {
             Location::Inline { buffer } => Ok(buffer.into()),
             Location::OnHost { resource } => {
-                let mut buffer = Vec::with_capacity(resource.remaining() as usize);
-                while let Some(chunk) = resource.try_read(resource.remaining().max(16384))? {
+                let mut buffer = Vec::with_capacity(resource.available() as usize);
+                while let Some(chunk) = resource.read(resource.available().max(16384))? {
                     buffer.extend(chunk);
                 }
                 Ok(buffer)
@@ -191,7 +187,7 @@ impl std::fmt::Debug for Location {
                 .finish(),
             Location::OnHost { resource } => f
                 .debug_struct("OnHost")
-                .field("remaining", &resource.remaining())
+                .field("available", &resource.available())
                 .finish(),
         }
     }
@@ -200,7 +196,7 @@ impl std::fmt::Debug for Location {
 impl From<Data> for crate::wit::momento::bytes::bytes::Data {
     fn from(data: Data) -> Self {
         match data.data {
-            Location::Inline { buffer } => Self::Value(buffer.into()),
+            Location::Inline { buffer } => Self::Bytes(buffer.into()),
             Location::OnHost { resource } => Self::Buffer(resource),
         }
     }

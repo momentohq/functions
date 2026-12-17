@@ -93,7 +93,7 @@ pub trait Extract: Sized {
 impl Extract for Vec<u8> {
     type Error = std::io::Error;
     fn extract(payload: Data) -> Result<Self, Self::Error> {
-        payload.try_into_bytes()
+        payload.into_bytes()
     }
     fn timed_out(error: &Self::Error) -> bool {
         error.kind() == std::io::ErrorKind::TimedOut
@@ -104,7 +104,7 @@ impl Extract for Vec<u8> {
 impl Extract for String {
     type Error = std::io::Error;
     fn extract(payload: Data) -> Result<Self, Self::Error> {
-        String::from_utf8(payload.try_into_bytes()?)
+        String::from_utf8(payload.into_bytes()?)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
     }
     fn timed_out(error: &Self::Error) -> bool {
@@ -125,7 +125,7 @@ pub struct Json<T>(pub T);
 impl<T: serde::de::DeserializeOwned> Extract for Json<T> {
     type Error = serde_json::Error;
     fn extract(payload: Data) -> Result<Self, Self::Error> {
-        let bytes = payload.try_into_bytes().map_err(serde_json::Error::io)?;
+        let bytes = payload.into_bytes().map_err(serde_json::Error::io)?;
         Ok(Json(serde_json::from_slice(&bytes)?))
     }
     fn timed_out(error: &Self::Error) -> bool {

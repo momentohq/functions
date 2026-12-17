@@ -20,6 +20,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 momento-functions-bytes = { workspace = true }
+thiserror               = { workspace = true }
 wit-bindgen             = { workspace = true }
 
 [dev-dependencies]

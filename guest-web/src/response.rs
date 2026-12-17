@@ -14,7 +14,7 @@ use std::fmt::{Debug, Display, Formatter};
 /// being converted to 500s and returned in the body.
 #[derive(Debug)]
 pub struct WebError {
-    source: Option<Box<dyn Error>>,
+    source: Option<Box<dyn Error + Send + Sync>>,
     response: WebResponse,
 }
 
@@ -33,7 +33,7 @@ impl WebError {
     }
 }
 
-impl<E: Error + 'static> From<E> for WebError {
+impl<E: Error + Send + Sync + 'static> From<E> for WebError {
     fn from(e: E) -> Self {
         let body = format!("An error occurred during function invocation: {e:?}");
         Self {
@@ -184,3 +184,9 @@ impl From<wit_response::ResponseError> for ResponseError {
         }
     }
 }
+
+const _: fn() = || {
+    fn assert<T: Send + Sync + 'static>() {}
+    assert::<WebError>();
+    assert::<ResponseError>();
+};

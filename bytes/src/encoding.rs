@@ -5,7 +5,7 @@ use std::convert::Infallible;
 use crate::Data;
 
 /// Required to be implemented by encode error types.
-pub trait EncodeError: std::error::Error + 'static {}
+pub trait EncodeError: std::error::Error + Send + Sync + 'static {}
 
 impl EncodeError for Infallible {}
 
@@ -73,10 +73,10 @@ impl Encode for serde_json::Value {
 }
 
 /// Required to be implemented by extract error types.
-pub trait ExtractError: std::error::Error + 'static {}
+pub trait ExtractError: std::error::Error + Send + Sync + 'static {}
 
 // Blanket implementation for any trivially suitable error type
-impl<T> ExtractError for T where T: std::error::Error + 'static {}
+impl<T> ExtractError for T where T: std::error::Error + Send + Sync + 'static {}
 
 /// Payload extractor for encodings
 pub trait Extract: Sized {

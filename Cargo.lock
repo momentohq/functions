@@ -710,6 +710,7 @@ dependencies = [
  "momento-functions-bytes",
  "serde",
  "serde_json",
+ "thiserror",
  "wit-bindgen",
 ]
 

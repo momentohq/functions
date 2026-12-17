@@ -151,3 +151,8 @@ pub fn invoke(request: Request) -> Result<Response, HttpError> {
         .map(Into::into)
         .map_err(Into::into)
 }
+
+const _: fn() = || {
+    fn assert<T: Send + Sync + std::error::Error + 'static>() {}
+    assert::<HttpError>();
+};

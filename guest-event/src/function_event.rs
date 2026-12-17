@@ -8,15 +8,14 @@ use crate::wit::momento::event_function::types::{
 };
 
 /// How a handler reports that it did not finish the event.
-///
-/// This type deliberately does not implement `Display`, so that [`IntoEventResult`] can accept
-/// `Result<(), E>` for any displayable `E` alongside `Result<Option<String>, EventError>`.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum EventError {
     /// The event failed and is not retried.
+    #[error("event failed: {}", .0.as_deref().unwrap_or("no message"))]
     Failed(Option<String>),
     /// A transient failure. The host retries up to the function's attempt limit, then treats
     /// it as [`EventError::Failed`]. Best-effort functions are never retried.
+    #[error("event should be retried: {}", note.as_deref().unwrap_or("no note"))]
     Retry {
         /// A note recorded with the failure.
         note: Option<String>,
@@ -161,3 +160,8 @@ where
         )))),
     }
 }
+
+const _: fn() = || {
+    fn assert<T: Send + Sync + std::error::Error + 'static>() {}
+    assert::<EventError>();
+};

@@ -92,3 +92,8 @@ impl From<wit_event::TriggerError> for TriggerError {
         }
     }
 }
+
+const _: fn() = || {
+    fn assert<T: Send + Sync + std::error::Error + 'static>() {}
+    assert::<TriggerError>();
+};

@@ -94,10 +94,10 @@ pub enum DatabaseError {
     },
     /// A value could not be encoded.
     #[error("failed to encode value: {0}")]
-    Encode(Box<dyn std::error::Error>),
+    Encode(Box<dyn std::error::Error + Send + Sync>),
     /// A value could not be read or extracted.
     #[error("failed to read value: {0}")]
-    Extract(Box<dyn std::error::Error>),
+    Extract(Box<dyn std::error::Error + Send + Sync>),
     /// An argument was rejected before anything was sent.
     #[error("invalid argument: {0}")]
     InvalidArgument(String),
@@ -167,3 +167,9 @@ fn encode<TValue: Encode>(value: TValue) -> Result<Data, DatabaseError> {
 fn extract<TValue: Extract>(data: Data) -> Result<TValue, DatabaseError> {
     TValue::extract(data).map_err(|e| DatabaseError::Extract(Box::new(e)))
 }
+
+const _: fn() = || {
+    fn assert<T: Send + Sync + std::error::Error + 'static>() {}
+    assert::<DatabaseError>();
+    assert::<ValkeyError>();
+};

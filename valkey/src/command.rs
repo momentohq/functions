@@ -30,6 +30,33 @@ pub struct Command {
 }
 
 impl Command {
+    /// Create a command from its name and arguments.
+    ///
+    /// ```rust,no_run
+    /// use momento_functions_valkey::Command;
+    ///
+    /// let hget = Command::new("HGET", ["my_hash", "my_field"]);
+    /// ```
+    pub fn new<TArgument: Into<Data>>(
+        name: impl Into<String>,
+        arguments: impl IntoIterator<Item = TArgument>,
+    ) -> Self {
+        Self {
+            command: name.into(),
+            arguments: arguments.into_iter().map(Into::into).collect(),
+        }
+    }
+
+    /// The command name, such as `GET`.
+    pub fn name(&self) -> &str {
+        &self.command
+    }
+
+    /// Split into the command name and its arguments.
+    pub fn into_parts(self) -> (String, Vec<Data>) {
+        (self.command, self.arguments)
+    }
+
     /// Create a builder for a fully custom command.
     pub fn builder(command_name: impl Into<String>) -> CommandBuilder {
         CommandBuilder {

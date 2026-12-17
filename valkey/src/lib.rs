@@ -1,15 +1,19 @@
-//! Host interfaces for interacting with managed Valkey clusters.
-//!
-//! This crate provides a client for executing commands against Valkey clusters
-//! that are managed by Momento.
+#![doc = include_str!("../README.md")]
 
 mod client;
 mod command;
+mod database;
+mod value;
 
 /// Internal module for WIT bindings.
 #[doc(hidden)]
 pub mod wit;
 
-pub use client::{Bulk, ClusterClient, ValkeyError, Value, get_managed_cluster_client};
+pub use client::{Client, ValkeyError, get_database_client, get_managed_cluster_client};
 pub use command::{Command, CommandBuilder};
+pub use database::{
+    Database, DatabaseError, DictionaryFields, ItemTtl, ItemType, ScoreBound, SetIfResult,
+    SortedSetOrder,
+};
 pub use momento_functions_bytes::Data;
+pub use value::{Bulk, Value};

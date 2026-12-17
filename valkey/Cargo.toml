@@ -1,12 +1,12 @@
 [package]
 name = "momento-functions-valkey"
-description = "Host interfaces for Valkey cluster interactions"
+description = "Host interfaces for Valkey clusters and Momento databases"
 version.workspace = true
 authors.workspace = true
 repository.workspace = true
 edition.workspace = true
 license.workspace = true
-readme.workspace = true
+readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
 

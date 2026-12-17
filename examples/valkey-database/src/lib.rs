@@ -34,9 +34,10 @@ fn demo(Json(request): Json<Request>) -> WebResult<Json<Value>> {
 
 fn scalar(database: &Database) -> WebResult<Json<Value>> {
     database.set("greeting", "hello", Some(Duration::from_secs(60)))?;
+    // Reads may be served by a replica, so this can briefly miss the write above.
     let greeting: Option<String> = database.get("greeting")?;
 
-    // Only the first of these writes.
+    // Only the first of these writes. The replies to the writes are authoritative.
     let first = database.set_if_absent("claimed", "first", Some(Duration::from_secs(60)))?;
     let second = database.set_if_absent("claimed", "second", Some(Duration::from_secs(60)))?;
 
@@ -44,7 +45,6 @@ fn scalar(database: &Database) -> WebResult<Json<Value>> {
         "greeting": greeting,
         "first_claim_stored": first == SetIfResult::Stored,
         "second_claim_stored": second == SetIfResult::Stored,
-        "claimed_by": database.get::<String>("claimed")?,
     })))
 }
 

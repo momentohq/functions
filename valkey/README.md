@@ -154,5 +154,19 @@ Momento APIs need one of those, or have no RESP equivalent, so they are not prov
 
 ### Multiple keys
 
-`get_batch`, `set_batch` and `delete` with several keys depend on how the host routes keys
-across slots. Use `{hash tags}` in key names to keep related keys together.
+Keys may live in different slots. The host splits a multi-slot `MGET` or `MSET` into one command
+per slot, and `get_batch` still returns its results in request order. A multi-slot `set_batch`
+is therefore not atomic. Keep keys that must change together under one `{hash tag}`.
+
+### Consistency
+
+Reads are not guaranteed to see your own earlier writes. The host may serve read-only commands
+from a replica in the same availability zone, which can briefly lag the primary, and `get` may
+be served from the database's gateway cache when one is configured. Don't branch on a read that
+immediately follows the write it is meant to confirm; the reply to the write itself (for example
+`SetIfResult`) is authoritative.
+
+### Permissions
+
+`Database::flush` runs `FLUSHDB`, which needs write permission on the whole database, all of its
+items. A role scoped to some items gets `PermissionDenied`.

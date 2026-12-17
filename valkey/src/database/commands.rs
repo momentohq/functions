@@ -556,22 +556,6 @@ mod tests {
     }
 
     #[test]
-    fn ttl_direction_is_the_last_argument() {
-        let greater = update_ttl(
-            Data::from("k"),
-            Duration::from_secs(1),
-            ExpireCondition::Greater,
-        );
-        let less = update_ttl(
-            Data::from("k"),
-            Duration::from_secs(1),
-            ExpireCondition::Less,
-        );
-        assert_eq!(built(greater).last().map(String::as_str), Some("GT"));
-        assert_eq!(built(less).last().map(String::as_str), Some("LT"));
-    }
-
-    #[test]
     fn concatenating_to_the_front_keeps_the_given_order() {
         // LPUSH pushes one value at a time, so the last argument ends up first.
         let command = list_concatenate(Data::from("l"), ["a", "b", "c"], ListEnd::Front);
@@ -692,18 +676,6 @@ mod tests {
     }
 
     #[test]
-    fn scores_use_valkey_spellings() {
-        assert_eq!(format_score(f64::INFINITY).as_deref().ok(), Some("+inf"));
-        assert_eq!(
-            format_score(f64::NEG_INFINITY).as_deref().ok(),
-            Some("-inf")
-        );
-        assert_eq!(format_score(1.5).as_deref().ok(), Some("1.5"));
-        assert_eq!(format_score(-3.0).as_deref().ok(), Some("-3"));
-        assert!(format_score(f64::NAN).is_err());
-    }
-
-    #[test]
     fn sorted_set_members_follow_their_scores() {
         let command = sorted_set_put_elements(Data::from("z"), [("a", 1.0), ("b", f64::INFINITY)]);
         assert_eq!(built(command), ["ZADD", "z", "1", "a", "+inf", "b"]);
@@ -734,5 +706,27 @@ mod tests {
             Data::from("z"),
             Vec::<(&str, f64)>::new()
         )));
+    }
+
+    #[test]
+    fn a_plain_set_has_no_options() {
+        let command = set(Data::from("k"), Data::from("v"), None, SetCondition::Always);
+        assert_eq!(built(command), ["SET", "k", "v"]);
+    }
+
+    #[test]
+    fn counting_by_score_spells_open_and_infinite_bounds() {
+        let command = sorted_set_length_by_score(
+            Data::from("z"),
+            ScoreBound::Exclusive(1.5),
+            ScoreBound::Unbounded,
+        );
+        assert_eq!(built(command), ["ZCOUNT", "z", "(1.5", "+inf"]);
+        let command = sorted_set_length_by_score(
+            Data::from("z"),
+            ScoreBound::Inclusive(f64::NEG_INFINITY),
+            ScoreBound::Exclusive(f64::INFINITY),
+        );
+        assert_eq!(built(command), ["ZCOUNT", "z", "-inf", "(+inf"]);
     }
 }

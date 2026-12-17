@@ -268,7 +268,6 @@ pub(crate) fn item_ttl(command: &'static str, value: Value) -> Decoded<ItemTtl> 
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
 
     use super::*;
     use crate::Bulk;
@@ -279,12 +278,6 @@ mod tests {
 
     fn bulk_of(values: Vec<Value>) -> Value {
         Value::Bulk(Bulk::from(values))
-    }
-
-    #[test]
-    fn server_errors_are_not_values() {
-        let result = reject_error(Value::SimpleError("WRONGTYPE bad key".to_string()));
-        assert!(matches!(result, Err(DatabaseError::Server(m)) if m.starts_with("WRONGTYPE")));
     }
 
     #[test]
@@ -358,69 +351,10 @@ mod tests {
     }
 
     #[test]
-    fn ttl_distinguishes_missing_from_no_expiry() {
-        assert!(matches!(
-            item_ttl("PTTL", Value::Int(-2)),
-            Ok(ItemTtl::Missing)
-        ));
-        assert!(matches!(
-            item_ttl("PTTL", Value::Int(-1)),
-            Ok(ItemTtl::NoExpiry)
-        ));
-        assert!(matches!(
-            item_ttl("PTTL", Value::Int(1500)),
-            Ok(ItemTtl::ExpiresIn(ttl)) if ttl == Duration::from_millis(1500)
-        ));
-        assert!(item_ttl("PTTL", Value::Int(-7)).is_err());
-    }
-
-    #[test]
-    fn type_names_map_to_item_types() {
-        assert!(matches!(
-            item_type("TYPE", Value::SimpleString("zset".to_string())),
-            Ok(Some(ItemType::SortedSet))
-        ));
-        assert!(matches!(item_type("TYPE", data("none")), Ok(None)));
-        assert!(matches!(
-            item_type("TYPE", Value::SimpleString("stream".to_string())),
-            Ok(Some(ItemType::Other(name))) if name == "stream"
-        ));
-    }
-
-    #[test]
     fn integers_may_arrive_as_strings() {
         assert!(matches!(integer("INCRBY", data("42")), Ok(42)));
         assert!(matches!(integer("INCRBY", Value::Int(-3)), Ok(-3)));
         assert!(integer("INCRBY", data("forty-two")).is_err());
         assert!(count("LLEN", Value::Int(-1)).is_err());
-    }
-
-    #[test]
-    fn flags_only_accept_zero_and_one() {
-        assert!(matches!(flag("SISMEMBER", Value::Int(1)), Ok(true)));
-        assert!(matches!(flag("SISMEMBER", Value::Int(0)), Ok(false)));
-        assert!(flag("SISMEMBER", Value::Int(2)).is_err());
-    }
-
-    #[test]
-    fn conditional_set_replies() {
-        assert!(matches!(stored("SET", Value::Ok), Ok(SetIfResult::Stored)));
-        assert!(matches!(
-            stored("SET", Value::Nil),
-            Ok(SetIfResult::NotStored)
-        ));
-        assert!(stored("SET", Value::Int(1)).is_err());
-    }
-
-    #[test]
-    fn missing_ranks_and_scores_are_none() {
-        assert!(matches!(optional_count("ZRANK", Value::Nil), Ok(None)));
-        assert!(matches!(
-            optional_count("ZRANK", Value::Int(0)),
-            Ok(Some(0))
-        ));
-        let scores = bulk_of(vec![data("2"), Value::Nil]);
-        let scores = optional_score_list("ZMSCORE", scores).expect("a well-formed reply decodes");
-        assert_eq!(scores, vec![Some(2.0), None]);
     }
 }

@@ -59,8 +59,10 @@ impl Client {
     /// or a bare `&str` / `String` for no-argument commands. Only request/reply
     /// commands are supported.
     ///
-    /// Valkey's own error replies, such as `WRONGTYPE`, come back as
-    /// [`Value::SimpleError`], not as an `Err`.
+    /// On a database client, Valkey's own error replies, such as `WRONGTYPE`, come back as
+    /// [`Value::SimpleError`], not as an `Err`. A managed cluster client reports them as
+    /// [`ValkeyError::Other`] instead, and may answer in RESP3, so replies can be shaped
+    /// differently than on a database.
     ///
     /// # Examples
     /// ________

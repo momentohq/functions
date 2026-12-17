@@ -126,7 +126,9 @@ impl Database {
         get_database_client(database_name).map(Self::from_client)
     }
 
-    /// Wrap an existing client. This also works with a managed cluster client.
+    /// Wrap an existing client. The helpers are written for database clients. A managed cluster
+    /// client can send these commands too, but it reports Valkey errors as
+    /// [`ValkeyError::Other`] rather than [`DatabaseError::Server`].
     pub fn from_client(client: Client) -> Self {
         Self { client }
     }

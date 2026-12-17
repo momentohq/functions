@@ -30,8 +30,10 @@ match client.command(Command::get("my_key")) {
 }
 ```
 
-Valkey's own error replies, such as `WRONGTYPE`, come back as `Value::SimpleError`, not as an
-`Err`. The host only runs commands it knows and has enabled. Scripting (`EVAL`, `FCALL`),
+On a database client, Valkey's own error replies, such as `WRONGTYPE`, come back as
+`Value::SimpleError`, not as an `Err`. A managed cluster client reports them as
+`ValkeyError::Other` instead, and may answer in RESP3, so replies can be shaped differently than
+on a database. The host only runs commands it knows and has enabled. Scripting (`EVAL`, `FCALL`),
 transactions (`MULTI`/`EXEC`), `SELECT`, `AUTH` and `HELLO` are rejected.
 
 ## Momento databases

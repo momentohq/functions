@@ -196,10 +196,34 @@ pub(crate) fn field_map(command: &'static str, value: Value) -> Decoded<HashMap<
     Ok(map)
 }
 
-/// A flat `[member, score, member, score, ...]` reply, as sent with `WITHSCORES`.
+/// Members with their scores, as sent with `WITHSCORES`. RESP2 replies are flat
+/// (`[member, score, member, score, ...]`); RESP3 replies, which managed clusters may send, are
+/// nested (`[[member, score], ...]`).
 pub(crate) fn scored_members(command: &'static str, value: Value) -> Decoded<Vec<(Vec<u8>, f64)>> {
-    let mut elements = bulk(command, value)?.into_iter();
+    let mut elements = bulk(command, value)?.into_iter().peekable();
+    let nested = matches!(elements.peek(), Some(Value::Bulk(_)));
     let mut members = Vec::new();
+    if nested {
+        for pair in elements {
+            let Value::Bulk(pair) = pair else {
+                return Err(unexpected(command, "member and score pair", &pair));
+            };
+            let mut pair = pair.collect::<Vec<_>>().into_iter();
+            match (pair.next(), pair.next(), pair.next()) {
+                (Some(Value::Data(member)), Some(member_score), None) => {
+                    members.push((bytes(member)?, score(command, member_score)?));
+                }
+                _ => {
+                    return Err(DatabaseError::UnexpectedResponse {
+                        command,
+                        expected: "member and score pair",
+                        actual: "bulk",
+                    });
+                }
+            }
+        }
+        return Ok(members);
+    }
     while let Some(member) = elements.next() {
         let Some(member_score) = elements.next() else {
             return Err(DatabaseError::UnexpectedResponse {
@@ -312,6 +336,19 @@ mod tests {
         assert_eq!(members[0], (b"low".to_vec(), f64::NEG_INFINITY));
         assert_eq!(members[1], (b"mid".to_vec(), 1.5));
         assert_eq!(members[2], (b"high".to_vec(), f64::INFINITY));
+    }
+
+    #[test]
+    fn scored_members_accept_nested_pairs() {
+        let pair = |member: &str, score: &str| bulk_of(vec![data(member), data(score)]);
+        let reply = bulk_of(vec![pair("a", "1"), pair("b", "-inf")]);
+        let members = scored_members("ZRANGE", reply).expect("nested pairs decode");
+        assert_eq!(
+            members,
+            vec![(b"a".to_vec(), 1.0), (b"b".to_vec(), f64::NEG_INFINITY)]
+        );
+        let lopsided = bulk_of(vec![bulk_of(vec![data("a")])]);
+        assert!(scored_members("ZRANGE", lopsided).is_err());
     }
 
     #[test]

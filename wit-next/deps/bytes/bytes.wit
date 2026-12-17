@@ -5,7 +5,8 @@ interface bytes {
     variant stream-error {
         // The call's deadline expired while the source was still arriving.
         timed-out,
-        // The sender stopped before finishing (client disconnect, upstream reset).
+        // The sender stopped before finishing (upstream reset). A failed request
+        // body never gets here: the invocation ends and the host answers the client.
         interrupted,
         // Any other failure. The message is safe to log.
         failed(string),
@@ -20,6 +21,8 @@ interface bytes {
         // every call will return the same error
         read: func(max-size: u32) -> result<option<list<u8>>, stream-error>;
 
+        // Discards `size` bytes, waiting for them if needed. Traps past the end;
+        // skipping `available()` bytes never does.
         skip: func(size: u32);
     }
 

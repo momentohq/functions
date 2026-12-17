@@ -1,10 +1,11 @@
-use crate::{FromEvent, IntoEventResult, wit::momento::event_function::types};
+use momento_functions_bytes::{Data, encoding::Extract};
+
+use crate::{Event, IntoEventResult, wit::momento::event_function::types};
 
 /// Create a handler for a Momento Event Function.
 ///
-/// Your handler receives the event's payload as any type for which
-/// [`Extract`](momento_functions_bytes::encoding::Extract) is implemented. Wrap that type in
-/// [`Event`](crate::Event) to also get the event ID and the delivery attempt.
+/// Your handler receives an [`Event`], whose payload may be any type for which
+/// [`Extract`] is implemented.
 ///
 /// It may return
 /// - `()`: the event was handled.
@@ -17,22 +18,23 @@ use crate::{FromEvent, IntoEventResult, wit::momento::event_function::types};
 /// **Raw bytes:**
 /// ```rust
 /// use momento_functions_bytes::Data;
-/// use momento_functions_guest_event::event;
+/// use momento_functions_guest_event::{Event, event};
 ///
 /// event!(triggered);
-/// fn triggered(_payload: Data) {}
+/// fn triggered(_event: Event<Data>) {}
 /// ```
 ///
 /// **Typed JSON with result:**
 /// ```rust
 /// use momento_functions_bytes::encoding::Json;
-/// use momento_functions_guest_event::event;
+/// use momento_functions_guest_event::{Event, event};
 ///
 /// #[derive(serde::Deserialize)]
 /// struct Request { name: String }
 ///
 /// event!(triggered);
-/// fn triggered(Json(_req): Json<Request>) -> Result<(), String> {
+/// fn triggered(event: Event<Json<Request>>) -> Result<(), String> {
+///     let Json(_request) = event.into_payload();
 ///     Ok(())
 /// }
 /// ```
@@ -69,28 +71,22 @@ macro_rules! event {
                 Option<String>,
                 momento_functions_guest_event::wit::exports::momento::event_function::handler::EventError,
             > {
-                momento_functions_guest_event::EventHandler::handle($handler, event)
+                momento_functions_guest_event::event_template(event, $handler)
             }
         }
     };
 }
 
-/// The function signatures the [event!] macro accepts.
-///
-/// `TSignature` only tells the signatures apart; you never name it.
-pub trait EventHandler<TSignature> {
-    #[doc(hidden)]
-    fn handle(self, event: types::Event) -> Result<Option<String>, types::EventError>;
-}
-
-impl<TFunction, TVia, TEvent, TResult> EventHandler<(TVia, TEvent)> for TFunction
+/// Internal helper for the [`event!`] macro.
+#[doc(hidden)]
+pub fn event_template<TPayload, TResult>(
+    event: types::Event,
+    handler: fn(Event<TPayload>) -> TResult,
+) -> Result<Option<String>, types::EventError>
 where
-    TFunction: FnOnce(TEvent) -> TResult,
-    TEvent: FromEvent<TVia>,
+    TPayload: Extract,
     TResult: IntoEventResult,
 {
-    fn handle(self, event: types::Event) -> Result<Option<String>, types::EventError> {
-        let event = TEvent::from_event(event.into())?;
-        Ok(self(event).into_event_result()?)
-    }
+    let event = Event::<Data>::from(event).extract_payload()?;
+    Ok(handler(event).into_event_result()?)
 }

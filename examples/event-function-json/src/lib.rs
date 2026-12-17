@@ -1,5 +1,5 @@
 use momento_functions_bytes::encoding::Json;
-use momento_functions_guest_event::event;
+use momento_functions_guest_event::{Event, event};
 
 #[derive(serde::Deserialize)]
 struct Request {
@@ -7,4 +7,4 @@ struct Request {
 }
 
 event!(triggered);
-fn triggered(Json(_payload): Json<Request>) {}
+fn triggered(_event: Event<Json<Request>>) {}

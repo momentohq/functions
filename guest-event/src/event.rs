@@ -5,9 +5,6 @@ use crate::{EventFailure, wit::momento::event_function::types};
 /// The event that triggered an event function: its payload, plus how it is being
 /// delivered.
 ///
-/// Accept this instead of a bare payload when your function needs to know which
-/// event or which delivery attempt it is handling:
-///
 /// ```rust
 /// use momento_functions_bytes::Data;
 /// use momento_functions_guest_event::{Event, event};

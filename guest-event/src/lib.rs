@@ -11,7 +11,6 @@
 mod event;
 mod event_failure;
 mod event_handler;
-mod from_event;
 mod into_event_result;
 
 /// Internal module for WIT bindings.
@@ -20,6 +19,5 @@ pub mod wit;
 
 pub use event::Event;
 pub use event_failure::EventFailure;
-pub use event_handler::EventHandler;
-pub use from_event::{FromEvent, ViaEvent, ViaPayload};
+pub use event_handler::event_template;
 pub use into_event_result::IntoEventResult;

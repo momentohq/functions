@@ -1,10 +1,45 @@
 //! Information about the current invocation.
 
-use std::{collections::HashMap, env, sync::OnceLock};
+use std::{
+    cell::{Cell, OnceCell},
+    collections::HashMap,
+    env,
+};
 
-use crate::wit::momento::web_function::types::{Method, Request};
+use momento_functions_bytes::Fields;
 
-static ENVIRONMENT: OnceLock<WebEnvironment> = OnceLock::new();
+use crate::wit::momento::web_function::types::Method;
+
+// A function runs on one thread, in a fresh instance for every invocation, so the environment
+// is set once and then leaked to hand out `&'static` references.
+thread_local! {
+    static ENVIRONMENT: Cell<Option<&'static WebEnvironment>> = const { Cell::new(None) };
+}
+
+/// Host-held name/value pairs, copied into a map only when first asked for.
+#[derive(Default)]
+struct LazyMap {
+    fields: Option<Fields>,
+    map: OnceCell<HashMap<String, String>>,
+}
+
+impl LazyMap {
+    fn new(fields: Fields) -> Self {
+        Self {
+            fields: Some(fields),
+            map: OnceCell::new(),
+        }
+    }
+
+    fn get(&self) -> &HashMap<String, String> {
+        self.map.get_or_init(|| {
+            self.fields
+                .as_ref()
+                .map(Fields::to_string_map)
+                .unwrap_or_default()
+        })
+    }
+}
 
 /// Data structure containing easy-to-access information regarding the current invocation's
 /// environment. Momento populates this from the request when your function starts, and from
@@ -20,8 +55,8 @@ static ENVIRONMENT: OnceLock<WebEnvironment> = OnceLock::new();
 pub struct WebEnvironment {
     function_name: String,
     invocation_id: String,
-    headers: HashMap<String, String>,
-    query_parameters: HashMap<String, String>,
+    headers: LazyMap,
+    query_parameters: LazyMap,
     token_metadata: Option<String>,
     http_method: String,
     http_path: String,
@@ -33,21 +68,34 @@ impl WebEnvironment {
     /// Every field is empty if the invocation was not started through [`crate::invoke!`] or
     /// [`crate::web_handler!`].
     pub fn load() -> &'static WebEnvironment {
-        ENVIRONMENT.get_or_init(WebEnvironment::default)
+        ENVIRONMENT.with(|current| {
+            current.get().unwrap_or_else(|| {
+                let environment: &'static WebEnvironment =
+                    Box::leak(Box::new(WebEnvironment::default()));
+                current.set(Some(environment));
+                environment
+            })
+        })
     }
 
-    pub(crate) fn set_from(request: &Request) {
-        let environment = WebEnvironment {
+    pub(crate) fn set(
+        invocation_id: String,
+        http_method: String,
+        http_path: String,
+        token_metadata: Option<String>,
+        headers: Fields,
+        query: Fields,
+    ) {
+        let environment: &'static WebEnvironment = Box::leak(Box::new(WebEnvironment {
             function_name: env::var("__FUNCTION_NAME").unwrap_or_default(),
-            invocation_id: request.invocation_id.clone(),
-            headers: string_map(request.headers.entries()),
-            query_parameters: string_map(request.query.entries()),
-            token_metadata: request.token_metadata.clone(),
-            http_method: method_name(&request.method),
-            http_path: request.path.clone(),
-        };
-        // Each invocation gets a fresh instance, so this is only ever set once.
-        let _ = ENVIRONMENT.set(environment);
+            invocation_id,
+            headers: LazyMap::new(headers),
+            query_parameters: LazyMap::new(query),
+            token_metadata,
+            http_method,
+            http_path,
+        }));
+        ENVIRONMENT.with(|current| current.set(Some(environment)));
     }
 
     /// The name of the function. You can also access this via:
@@ -66,13 +114,13 @@ impl WebEnvironment {
     /// A map of the headers used in the request when the function was invoked.
     /// Header names are lowercase; if a name was repeated, the first value is kept.
     pub fn headers(&self) -> &HashMap<String, String> {
-        &self.headers
+        self.headers.get()
     }
 
     /// A map of the query parameters used in the request when the function was invoked.
     /// If a name was repeated, the first value is kept.
     pub fn query_parameters(&self) -> &HashMap<String, String> {
-        &self.query_parameters
+        self.query_parameters.get()
     }
 
     /// The metadata within the caller's token, if present.
@@ -108,13 +156,4 @@ pub(crate) fn method_name(method: &Method) -> String {
         Method::Trace => "TRACE".to_string(),
         Method::Other(other) => other.clone(),
     }
-}
-
-fn string_map(entries: Vec<(String, Vec<u8>)>) -> HashMap<String, String> {
-    let mut map = HashMap::with_capacity(entries.len());
-    for (name, value) in entries {
-        map.entry(name)
-            .or_insert_with(|| String::from_utf8_lossy(&value).into_owned());
-    }
-    map
 }

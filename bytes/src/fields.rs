@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, rc::Rc};
 
 use crate::wit::momento::bytes::bytes::Fields as WitFields;
 
@@ -6,8 +6,11 @@ use crate::wit::momento::bytes::bytes::Fields as WitFields;
 ///
 /// Nothing is copied into your function's memory until you ask for it, and every
 /// accessor can be called again.
+///
+/// Cloning is cheap: clones share the same host resource.
+#[derive(Clone)]
 pub struct Fields {
-    inner: WitFields,
+    inner: Rc<WitFields>,
 }
 
 impl Fields {
@@ -40,6 +43,8 @@ impl Fields {
 
 impl From<WitFields> for Fields {
     fn from(inner: WitFields) -> Self {
-        Self { inner }
+        Self {
+            inner: Rc::new(inner),
+        }
     }
 }

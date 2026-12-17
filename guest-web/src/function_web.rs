@@ -1,3 +1,4 @@
+use crate::web_environment::method_name;
 use crate::wit::momento::web_function::{response::Responder as WitResponder, types::Request};
 use crate::{IntoWebResponse, ResponseError, WebEnvironment, WebRequest, WebResponse};
 use momento_functions_bytes::{Data, encoding::Extract};
@@ -138,8 +139,24 @@ pub fn invoke_template<TExtract, TResponse>(
     TExtract: Extract,
     TResponse: IntoWebResponse,
 {
-    WebEnvironment::set_from(&request);
-    let response = match TExtract::extract(Data::from(request.body)) {
+    let Request {
+        invocation_id,
+        method,
+        path,
+        headers,
+        query,
+        token_metadata,
+        body,
+    } = request;
+    WebEnvironment::set(
+        invocation_id,
+        method_name(&method),
+        path,
+        token_metadata,
+        headers.into(),
+        query.into(),
+    );
+    let response = match TExtract::extract(Data::from(body)) {
         Ok(input) => handler(input).response(),
         Err(error) => {
             let (status, message) = if TExtract::timed_out(&error) {
@@ -160,8 +177,16 @@ pub fn web_handler_template(
     responder: WitResponder,
     handler: fn(WebRequest, crate::Responder),
 ) {
-    WebEnvironment::set_from(&request);
-    handler(request.into(), responder.into());
+    let request = WebRequest::from(request);
+    WebEnvironment::set(
+        request.invocation_id.clone(),
+        request.method.clone(),
+        request.path.clone(),
+        request.token_metadata.clone(),
+        request.headers.clone(),
+        request.query.clone(),
+    );
+    handler(request, responder.into());
 }
 
 fn report_send_failure(

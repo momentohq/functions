@@ -1,7 +1,7 @@
-use crate::wit::exports::momento::web_function::guest_function_web;
-use momento_functions_bytes::encoding::Extract;
+use crate::wit::momento::web_function::{response::Responder as WitResponder, types::Request};
+use crate::{IntoWebResponse, ResponseError, WebEnvironment, WebRequest, WebResponse};
+use momento_functions_bytes::{Data, encoding::Extract};
 
-use crate::IntoWebResponse;
 /// Create a handler that accepts a post payload and returns a response.
 ///
 /// You can accept the request body as [momento_functions_bytes::Data], or as any type for which
@@ -69,9 +69,60 @@ macro_rules! invoke {
         momento_functions_guest_web::wit::export_web_function!(WebFunction);
 
         #[automatically_derived]
-        impl momento_functions_guest_web::wit::exports::momento::web_function::guest_function_web::Guest for WebFunction {
-            fn invoke(request: momento_functions_guest_web::wit::exports::momento::web_function::guest_function_web::Data) -> momento_functions_guest_web::wit::exports::momento::web_function::guest_function_web::Response {
-                momento_functions_guest_web::invoke_template(request, $post_handler)
+        impl momento_functions_guest_web::wit::exports::momento::web_function::handler::Guest for WebFunction {
+            fn handle(
+                request: momento_functions_guest_web::wit::momento::web_function::types::Request,
+                responder: momento_functions_guest_web::wit::momento::web_function::response::Responder,
+            ) {
+                momento_functions_guest_web::invoke_template(request, responder, $post_handler)
+            }
+        }
+    };
+}
+
+/// Create a handler that gets the whole request and decides how to answer it.
+///
+/// Use this instead of [`invoke!`] when you need the method, path, headers or query of the
+/// request, or when you want to stream the response. Your handler receives a [`WebRequest`] and
+/// the [`Responder`](crate::Responder); answer the request by consuming the responder.
+///
+/// ```rust
+/// use momento_functions_guest_web::{Responder, WebRequest, web_handler};
+///
+/// web_handler!(handler);
+/// fn handler(request: WebRequest, responder: Responder) {
+///     let _ = responder.send(format!("You called {} {}", request.method, request.path));
+/// }
+/// ```
+///
+/// **Server-sent events:**
+/// ```rust
+/// use momento_functions_guest_web::{Responder, SseEvent, WebRequest, web_handler};
+///
+/// web_handler!(handler);
+/// fn handler(_request: WebRequest, responder: Responder) {
+///     let Ok(mut sse) = responder.sse() else { return };
+///     for i in 0..3 {
+///         if sse.send(SseEvent::from_data(format!("tick {i}"))).is_err() {
+///             return;
+///         }
+///     }
+///     let _ = sse.close();
+/// }
+/// ```
+#[macro_export]
+macro_rules! web_handler {
+    ($handler: ident) => {
+        struct WebFunction;
+        momento_functions_guest_web::wit::export_web_function!(WebFunction);
+
+        #[automatically_derived]
+        impl momento_functions_guest_web::wit::exports::momento::web_function::handler::Guest for WebFunction {
+            fn handle(
+                request: momento_functions_guest_web::wit::momento::web_function::types::Request,
+                responder: momento_functions_guest_web::wit::momento::web_function::response::Responder,
+            ) {
+                momento_functions_guest_web::web_handler_template(request, responder, $handler)
             }
         }
     };
@@ -79,30 +130,48 @@ macro_rules! invoke {
 
 /// An internal helper for the invoke! macro.
 #[doc(hidden)]
-#[allow(unused)]
 pub fn invoke_template<TExtract, TResponse>(
-    payload: guest_function_web::Data,
+    request: Request,
+    responder: WitResponder,
     handler: fn(request: TExtract) -> TResponse,
-) -> guest_function_web::Response
-where
+) where
     TExtract: Extract,
     TResponse: IntoWebResponse,
 {
-    let payload: momento_functions_bytes::Data = payload.into();
-    let request = match TExtract::extract(payload) {
-        Ok(request) => request,
+    WebEnvironment::set_from(&request);
+    let response = match TExtract::extract(Data::from(request.body)) {
+        Ok(input) => handler(input).response(),
         Err(error) => {
             let (status, message) = if TExtract::timed_out(&error) {
                 (408, "Timed out reading request body".to_string())
             } else {
                 (400, format!("Failed to parse request body: {error}"))
             };
-            return guest_function_web::Response {
-                status,
-                headers: vec![],
-                body: momento_functions_bytes::Data::from(message).into(),
-            };
+            WebResponse::with_content(status, "text/plain; charset=utf-8", message)
         }
     };
-    handler(request).response()
+    report_send_failure(response.send(responder));
+}
+
+/// An internal helper for the web_handler! macro.
+#[doc(hidden)]
+pub fn web_handler_template(
+    request: Request,
+    responder: WitResponder,
+    handler: fn(WebRequest, crate::Responder),
+) {
+    WebEnvironment::set_from(&request);
+    handler(request.into(), responder.into());
+}
+
+fn report_send_failure(
+    result: Result<(), crate::wit::momento::web_function::response::ResponseError>,
+) {
+    if let Err(error) = result {
+        let error = ResponseError::from(error);
+        // A client that went away is not worth a log line.
+        if !matches!(error, ResponseError::Disconnected) {
+            eprintln!("failed to send response: {error}");
+        }
+    }
 }

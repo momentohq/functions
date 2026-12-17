@@ -2,14 +2,12 @@
 //!
 //! This crate provides list operations like push, pop, fetch, and more,
 //! integrated with the momento-functions-bytes crate for efficient buffer management.
+//!
+//! Functions aren't attached to a cache, so every call names the cache it targets.
 
 mod errors;
 mod list_interfaces;
 mod types;
-
-/// Internal module for WIT bindings.
-#[doc(hidden)]
-pub mod wit;
 
 pub use errors::{
     CacheListConcatenateError, CacheListEraseError, CacheListFetchError, CacheListLengthError,

@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use crate::wit::momento::aws_secrets::aws_secrets::{self as aws_secrets};
-use momento_functions_aws_auth::CredentialsProvider;
+use momento_functions_aws_auth::{CredentialsProvider, RetryPolicy, RetryPolicyError};
 use momento_functions_bytes::encoding::{Extract, ExtractError};
 
 /// Secrets Manager client for host interfaces.
@@ -67,11 +67,19 @@ where
 }
 
 impl SecretsManagerClient {
-    /// Create a new Secrets Manager client.
-    pub fn new(credentials: &CredentialsProvider) -> Self {
-        Self {
-            client: aws_secrets::Client::new(credentials),
-        }
+    /// Create a new Secrets Manager client with the standard retry policy.
+    pub fn new(credentials: &CredentialsProvider) -> Result<Self, RetryPolicyError> {
+        Self::with_retry_policy(credentials, RetryPolicy::Standard)
+    }
+
+    /// Create a new Secrets Manager client that retries failed calls according to `retry`.
+    pub fn with_retry_policy(
+        credentials: &CredentialsProvider,
+        retry: RetryPolicy,
+    ) -> Result<Self, RetryPolicyError> {
+        Ok(Self {
+            client: aws_secrets::Client::new(credentials, retry)?,
+        })
     }
 
     /// Get a secret value from AWS Secrets Manager.

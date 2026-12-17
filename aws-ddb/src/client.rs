@@ -1,6 +1,6 @@
 use crate::types::{Item, Key};
 use crate::wit::momento::aws_ddb::aws_ddb::{self as aws_ddb};
-use momento_functions_aws_auth::CredentialsProvider;
+use momento_functions_aws_auth::{CredentialsProvider, RetryPolicy, RetryPolicyError};
 use momento_functions_bytes::Data;
 
 /// DynamoDB client for host interfaces.
@@ -46,16 +46,12 @@ pub enum GetItemError<E> {
 }
 
 impl DynamoDBClient {
-    /// Create a new DynamoDB client.
+    /// Create a new DynamoDB client with the standard retry policy.
     ///
     /// ```rust,no_run
-    /// use momento_functions_aws_auth::{Authorization, IamRole, provider};
-    /// use momento_functions_aws_ddb::DynamoDBClient;
+    /// use momento_functions_aws_ddb::{DynamoDBClient, provider};
     ///
-    /// let credentials = match provider(
-    ///     &Authorization::Federated(IamRole { role_arn: "arn:aws:iam::123456789012:role/my-role".to_string() }),
-    ///     "us-east-1",
-    /// ) {
+    /// let credentials = match provider("arn:aws:iam::123456789012:role/my-role", "us-east-1") {
     ///     Ok(credentials) => credentials,
     ///     Err(e) => {
     ///         eprintln!("failed to build credentials: {e}");
@@ -64,10 +60,18 @@ impl DynamoDBClient {
     /// };
     /// let client = DynamoDBClient::new(&credentials);
     /// ```
-    pub fn new(credentials: &CredentialsProvider) -> Self {
-        Self {
-            client: aws_ddb::Client::new(credentials),
-        }
+    pub fn new(credentials: &CredentialsProvider) -> Result<Self, RetryPolicyError> {
+        Self::with_retry_policy(credentials, RetryPolicy::Standard)
+    }
+
+    /// Create a new DynamoDB client that retries failed calls according to `retry`.
+    pub fn with_retry_policy(
+        credentials: &CredentialsProvider,
+        retry: RetryPolicy,
+    ) -> Result<Self, RetryPolicyError> {
+        Ok(Self {
+            client: aws_ddb::Client::new(credentials, retry)?,
+        })
     }
 
     /// Get an item from a DynamoDB table.
@@ -144,12 +148,10 @@ impl DynamoDBClient {
         })?;
 
         match output.item {
-            Some(item) => match item {
-                aws_ddb::Item::Json(data) => {
-                    let bytes = Data::from(data).into_bytes();
-                    Ok(serde_json::from_slice(&bytes)?)
-                }
-            },
+            Some(item) => {
+                let bytes = Data::from(item).into_bytes();
+                Ok(serde_json::from_slice(&bytes)?)
+            }
             None => Ok(None),
         }
     }

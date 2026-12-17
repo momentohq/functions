@@ -20,5 +20,5 @@ pub use client::{
 pub use error::S3Error;
 
 pub use momento_functions_aws_auth::{
-    AuthError, Authorization, Credentials, CredentialsProvider, IamRole, provider,
+    AuthError, CredentialsProvider, RetryConfig, RetryPolicy, RetryPolicyError, provider,
 };

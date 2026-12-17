@@ -1,6 +1,6 @@
 [package]
 name = "momento-functions-log"
-description = "Log adapter for momento Functions"
+description = "Log adapter for Momento Functions"
 version.workspace = true
 authors.workspace = true
 repository.workspace = true
@@ -11,7 +11,4 @@ keywords.workspace = true
 categories.workspace = true
 
 [dependencies]
-log                     = { workspace = true }
-momento-functions-host  = { workspace = true }
-thiserror               = { workspace = true }
-time                    = { workspace = true, features = ["formatting"] }
+momento-functions-host-log = { workspace = true }

@@ -4,41 +4,39 @@ resolver = "2"
 members = [
     "aws-auth",
     "aws-ddb",
+    "aws-lambda",
     "aws-s3",
     "aws-secrets-manager",
     "bytes",
     "cache",
     "cache-list",
     "collections-common",
-    "guest-spawn",
+    "event",
+    "guest-event",
     "guest-web",
+    "http",
     "log",
     "momento-functions",
-    "momento-functions-host",
-    "momento-functions-wit",
-    "http",
-    "spawn",
+    "momento-functions-log",
     "token",
-    "topic",
     "valkey",
 
-    # V2 examples
+    # Examples
     "examples/cache-scalar",
     "examples/dynamodb-accelerator",
     "examples/dynamodb-cache-core",
     "examples/dynamodb-cache-federated",
     "examples/dynamodb-cache-proxy",
     "examples/environment-variables",
+    "examples/event-function",
+    "examples/event-function-json",
     "examples/fine-foods-embeddings",
     "examples/function-environment",
     "examples/logging",
-    "examples/logging-extended",
     "examples/reading-and-sending-headers",
     "examples/s3-get",
     "examples/s3-put",
     "examples/secrets-manager-get",
-    "examples/spawn-function",
-    "examples/spawn-function-json",
     "examples/sse-proxy",
     "examples/token-vending-machine",
     "examples/turbopuffer-index",
@@ -48,6 +46,7 @@ members = [
     "examples/turbopuffer-search-articles",
     "examples/valkey-cluster-vector-index",
     "examples/valkey-cluster-vector-search",
+    "examples/valkey-database",
     "examples/valkey-vector-embeddings",
     "examples/web-function",
     "examples/web-function-json-greeter",
@@ -55,7 +54,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.27.1" # x-release-please-version
+version = "1.0.0" # x-release-please-version
 authors = ["momentohq", "kvc0", "tylerburdsall"]
 repository = "https://github.com/momentohq/functions"
 edition = "2024"
@@ -68,22 +67,24 @@ categories = ["web-programming"]
 lto = true
 
 [workspace.dependencies]
-momento-functions-aws-auth    = { version = "0", path = "aws-auth" }
-momento-functions-aws-ddb    = { version = "0", path = "aws-ddb" }
-momento-functions-aws-s3     = { version = "0", path = "aws-s3" }
-momento-functions-aws-secrets-manager = { version = "0", path = "aws-secrets-manager" }
-momento-functions-bytes      = { version = "0", path = "bytes" }
-momento-functions-cache      = { version = "0", path = "cache" }
-momento-functions-collections-common = { version = "0", path = "collections-common" }
-momento-functions-guest-spawn = { version = "0", path = "guest-spawn" }
-momento-functions-guest-web  = { version = "0", path = "guest-web" }
-momento-functions-host   = { version = "0", path = "momento-functions-host" }
-momento-functions-host-log = { version = "0", path = "log" }
-momento-functions-http   = { version = "0", path = "http" }
-momento-functions-log   = { version = "0", path = "momento-functions-log" }
-momento-functions-token  = { version = "0", path = "token" }
-momento-functions-valkey = { version = "0", path = "valkey" }
-momento-functions-wit   = { version = "0", path = "momento-functions-wit" }
+momento-functions            = { version = "1", path = "momento-functions" }
+momento-functions-aws-auth    = { version = "1", path = "aws-auth" }
+momento-functions-aws-ddb    = { version = "1", path = "aws-ddb" }
+momento-functions-aws-lambda = { version = "1", path = "aws-lambda" }
+momento-functions-aws-s3     = { version = "1", path = "aws-s3" }
+momento-functions-aws-secrets-manager = { version = "1", path = "aws-secrets-manager" }
+momento-functions-bytes      = { version = "1", path = "bytes" }
+momento-functions-cache      = { version = "1", path = "cache" }
+momento-functions-cache-list = { version = "1", path = "cache-list" }
+momento-functions-collections-common = { version = "1", path = "collections-common" }
+momento-functions-event      = { version = "1", path = "event" }
+momento-functions-guest-event = { version = "1", path = "guest-event" }
+momento-functions-guest-web  = { version = "1", path = "guest-web" }
+momento-functions-host-log = { version = "1", path = "log" }
+momento-functions-log = { version = "1", path = "momento-functions-log" }
+momento-functions-http   = { version = "1", path = "http" }
+momento-functions-token  = { version = "1", path = "token" }
+momento-functions-valkey = { version = "1", path = "valkey" }
 
 base64                  = { version = "0" }
 itertools               = { version = "0" }
@@ -93,5 +94,4 @@ serde_json              = { version = "1" }
 sha2                    = { version = "0" }
 tiktoken-rs             = { version = "0" }
 thiserror               = { version = "2" }
-time                    = { version = "0.3" }
 wit-bindgen             = { version = "0.55" }

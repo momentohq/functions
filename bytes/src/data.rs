@@ -1,3 +1,4 @@
+use crate::wit::momento::bytes::bytes::{Buffer, Data as WitData, StreamError};
 use std::collections::VecDeque;
 
 /// A buffer of bytes, which may be inline or on the host.
@@ -37,7 +38,8 @@ impl Data {
     /// through instead of returning the bytes that arrived before the failure.
     ///
     /// The error is [`std::io::ErrorKind::TimedOut`] if the call's deadline expired
-    /// while the data was still arriving, otherwise [`std::io::ErrorKind::Other`]
+    /// while the data was still arriving, [`std::io::ErrorKind::ConnectionAborted`] if
+    /// the sender stopped before finishing, otherwise [`std::io::ErrorKind::Other`]
     /// carrying the host's message.
     pub fn try_into_bytes(self) -> std::io::Result<Vec<u8>> {
         self.data.try_into_bytes()
@@ -51,7 +53,8 @@ impl std::io::Read for Data {
     /// Returns `Ok(0)` when the stream is done.
     /// Returns `Err` if the host's source failed partway through, after the bytes that arrived
     /// before the failure: [`std::io::ErrorKind::TimedOut`] if the call's deadline expired
-    /// while the data was still arriving, otherwise [`std::io::ErrorKind::Other`] carrying
+    /// while the data was still arriving, [`std::io::ErrorKind::ConnectionAborted`] if the
+    /// sender stopped before finishing, otherwise [`std::io::ErrorKind::Other`] carrying
     /// the host's message.
     #[allow(
         clippy::expect_used,
@@ -66,7 +69,7 @@ impl std::io::Read for Data {
                 }
                 Ok(bytes_to_read)
             }
-            Location::OnHost { resource } => match resource.try_read(buf.len() as u32)? {
+            Location::OnHost { resource } => match resource.read(buf.len() as u32)? {
                 Some(chunk) => {
                     let bytes_read = chunk.len();
                     buf[..bytes_read].copy_from_slice(&chunk);
@@ -78,30 +81,38 @@ impl std::io::Read for Data {
     }
 }
 
-impl From<crate::wit::momento::bytes::bytes::StreamError> for std::io::Error {
-    fn from(error: crate::wit::momento::bytes::bytes::StreamError) -> Self {
+impl From<StreamError> for std::io::Error {
+    fn from(error: StreamError) -> Self {
         match error {
-            crate::wit::momento::bytes::bytes::StreamError::TimedOut => {
-                std::io::ErrorKind::TimedOut.into()
-            }
-            crate::wit::momento::bytes::bytes::StreamError::Failed(message) => {
-                std::io::Error::other(message)
-            }
+            StreamError::TimedOut => std::io::ErrorKind::TimedOut.into(),
+            // `ErrorKind::Interrupted` would make `Read::read_to_end` retry forever,
+            // because a failed buffer returns the same error on every call.
+            StreamError::Interrupted => std::io::ErrorKind::ConnectionAborted.into(),
+            StreamError::Failed(message) => std::io::Error::other(message),
         }
     }
 }
 
-impl From<crate::wit::momento::bytes::bytes::Data> for Data {
-    fn from(value: crate::wit::momento::bytes::bytes::Data) -> Self {
+impl From<WitData> for Data {
+    fn from(value: WitData) -> Self {
         match value {
-            crate::wit::momento::bytes::bytes::Data::Value(buffer) => Self {
+            WitData::Bytes(bytes) => Self {
                 data: Location::Inline {
-                    buffer: buffer.into(),
+                    buffer: bytes.into(),
                 },
             },
-            crate::wit::momento::bytes::bytes::Data::Buffer(resource) => Self {
+            WitData::Buffer(resource) => Self {
                 data: Location::OnHost { resource },
             },
+        }
+    }
+}
+
+/// Host calls return bare buffers (valkey values, S3 bodies, HTTP bodies, ...).
+impl From<Buffer> for Data {
+    fn from(resource: Buffer) -> Self {
+        Self {
+            data: Location::OnHost { resource },
         }
     }
 }
@@ -147,20 +158,17 @@ impl From<&str> for Data {
 }
 
 enum Location {
-    Inline {
-        buffer: VecDeque<u8>,
-    },
-    OnHost {
-        resource: crate::wit::momento::bytes::bytes::Buffer,
-    },
+    Inline { buffer: VecDeque<u8> },
+    OnHost { resource: Buffer },
 }
 impl Location {
     fn into_bytes(self) -> Vec<u8> {
         match self {
             Location::Inline { buffer } => buffer.into(),
             Location::OnHost { resource } => {
-                let mut buffer = Vec::with_capacity(resource.remaining() as usize);
-                while let Some(chunk) = resource.read(resource.remaining().max(16384)) {
+                let mut buffer = Vec::with_capacity(resource.available() as usize);
+                // A failure ends the read; `try_into_bytes` is the variant that reports it.
+                while let Ok(Some(chunk)) = resource.read(resource.available().max(16384)) {
                     buffer.extend(chunk);
                 }
                 buffer
@@ -172,8 +180,8 @@ impl Location {
         match self {
             Location::Inline { buffer } => Ok(buffer.into()),
             Location::OnHost { resource } => {
-                let mut buffer = Vec::with_capacity(resource.remaining() as usize);
-                while let Some(chunk) = resource.try_read(resource.remaining().max(16384))? {
+                let mut buffer = Vec::with_capacity(resource.available() as usize);
+                while let Some(chunk) = resource.read(resource.available().max(16384))? {
                     buffer.extend(chunk);
                 }
                 Ok(buffer)
@@ -191,17 +199,30 @@ impl std::fmt::Debug for Location {
                 .finish(),
             Location::OnHost { resource } => f
                 .debug_struct("OnHost")
-                .field("remaining", &resource.remaining())
+                .field("available", &resource.available())
                 .finish(),
         }
     }
 }
 
-impl From<Data> for crate::wit::momento::bytes::bytes::Data {
+impl From<Data> for WitData {
     fn from(data: Data) -> Self {
         match data.data {
-            Location::Inline { buffer } => Self::Value(buffer.into()),
+            Location::Inline { buffer } => Self::Bytes(buffer.into()),
             Location::OnHost { resource } => Self::Buffer(resource),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn interrupted_stream_does_not_map_to_retryable_io_kind() {
+        // `Read::read_to_end` loops on `ErrorKind::Interrupted`, and a failed buffer
+        // keeps returning the same error.
+        let error = std::io::Error::from(StreamError::Interrupted);
+        assert_ne!(error.kind(), std::io::ErrorKind::Interrupted);
     }
 }

@@ -7,25 +7,58 @@ use momento_functions_bytes::{
 
 use crate::wit::momento::http::http;
 
-/// SigV4 credentials for signing an AWS request.
-pub struct AwsSigV4Secret {
-    /// AWS access key ID.
-    pub access_key_id: String,
-    /// AWS secret access key.
-    pub secret_access_key: String,
-    /// AWS region.
-    pub region: String,
-    /// AWS service name.
-    pub service: String,
+/// An HTTP method.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Method {
+    Get,
+    Head,
+    Post,
+    Put,
+    Delete,
+    Patch,
+    Options,
+    Connect,
+    Trace,
+    /// Any other method, as sent.
+    Other(String),
 }
 
-impl From<AwsSigV4Secret> for http::AwsSigv4Secret {
-    fn from(s: AwsSigV4Secret) -> Self {
-        http::AwsSigv4Secret {
-            access_key_id: s.access_key_id,
-            secret_access_key: s.secret_access_key,
-            region: s.region,
-            service: s.service,
+impl From<&str> for Method {
+    fn from(method: &str) -> Self {
+        match method.to_ascii_uppercase().as_str() {
+            "GET" => Self::Get,
+            "HEAD" => Self::Head,
+            "POST" => Self::Post,
+            "PUT" => Self::Put,
+            "DELETE" => Self::Delete,
+            "PATCH" => Self::Patch,
+            "OPTIONS" => Self::Options,
+            "CONNECT" => Self::Connect,
+            "TRACE" => Self::Trace,
+            _ => Self::Other(method.to_string()),
+        }
+    }
+}
+
+impl From<String> for Method {
+    fn from(method: String) -> Self {
+        Self::from(method.as_str())
+    }
+}
+
+impl From<Method> for http::Method {
+    fn from(method: Method) -> Self {
+        match method {
+            Method::Get => http::Method::Get,
+            Method::Head => http::Method::Head,
+            Method::Post => http::Method::Post,
+            Method::Put => http::Method::Put,
+            Method::Delete => http::Method::Delete,
+            Method::Patch => http::Method::Patch,
+            Method::Options => http::Method::Options,
+            Method::Connect => http::Method::Connect,
+            Method::Trace => http::Method::Trace,
+            Method::Other(other) => http::Method::Other(other),
         }
     }
 }
@@ -51,8 +84,6 @@ impl From<IamRole> for http::IamRole {
 pub enum Authorization {
     /// No special authorization. You can still include an `Authorization` header manually.
     None,
-    /// Sign the request with AWS SigV4 using explicit credentials.
-    AwsSigV4Secret(AwsSigV4Secret),
     /// Federate into an IAM role for the request.
     Federated(IamRole),
 }
@@ -61,7 +92,6 @@ impl From<Authorization> for http::Authorization {
     fn from(a: Authorization) -> Self {
         match a {
             Authorization::None => http::Authorization::None,
-            Authorization::AwsSigV4Secret(s) => http::Authorization::AwsSigv4Secret(s.into()),
             Authorization::Federated(r) => http::Authorization::Federated(r.into()),
         }
     }
@@ -72,7 +102,7 @@ impl From<Authorization> for http::Authorization {
 /// Construct with [`Request::new`] and configure using the builder methods.
 pub struct Request {
     url: String,
-    verb: String,
+    method: Method,
     headers: Vec<(String, String)>,
     body: Data,
     authorization: Authorization,
@@ -90,10 +120,10 @@ impl Request {
     ///
     /// let request = Request::new("https://example.com/api", "GET");
     /// ```
-    pub fn new(url: impl Into<String>, verb: impl Into<String>) -> Self {
+    pub fn new(url: impl Into<String>, method: impl Into<Method>) -> Self {
         Self {
             url: url.into(),
-            verb: verb.into(),
+            method: method.into(),
             headers: Vec::new(),
             body: Data::from(vec![]),
             authorization: Authorization::None,
@@ -197,21 +227,25 @@ impl Request {
         self.request_timeout = Some(timeout);
         self
     }
-
-    /// The configured total request timeout, if any.
-    pub(crate) fn request_timeout(&self) -> Option<Duration> {
-        self.request_timeout
-    }
 }
 
 impl From<Request> for http::Request {
     fn from(r: Request) -> Self {
         http::Request {
             url: r.url,
-            verb: r.verb,
-            headers: r.headers,
+            method: r.method.into(),
+            headers: r
+                .headers
+                .into_iter()
+                .map(|(name, value)| http::Header { name, value })
+                .collect(),
             body: r.body.into(),
             authorization: r.authorization.into(),
+            // Saturate rather than wrap: a duration beyond u64::MAX ms is still an
+            // effectively-unbounded timeout, so clamping to the max is the safe read.
+            timeout_milliseconds: r
+                .request_timeout
+                .map(|timeout| u64::try_from(timeout.as_millis()).unwrap_or(u64::MAX)),
         }
     }
 }

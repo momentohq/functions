@@ -9,9 +9,18 @@ pub enum HttpError {
     /// An internal error occurred within Momento.
     #[error("internal error")]
     InternalError,
-    /// An error occurred while making the request.
-    #[error("request error: {0}")]
-    RequestError(String),
+    /// The request failed for a reason not covered by another case.
+    #[error("request failed: {0}")]
+    RequestFailed(String),
+    /// The destination resolved to an address outside the function's allowed CIDRs.
+    #[error("destination not allowed: {0}")]
+    DestinationNotAllowed(String),
+    /// A buffer request body failed while it was being sent.
+    #[error("request body failed: {0}")]
+    Body(std::io::Error),
+    /// Momento couldn't federate into the request's IAM role.
+    #[error("unauthorized: {0}")]
+    Unauthorized(String),
     /// The provided URL was not valid.
     #[error("invalid url '{url}': {error}")]
     InvalidUrl { url: String, error: String },
@@ -51,7 +60,10 @@ impl From<http::Error> for HttpError {
     fn from(e: http::Error) -> Self {
         match e {
             http::Error::InternalError => HttpError::InternalError,
-            http::Error::RequestError(s) => HttpError::RequestError(s),
+            http::Error::RequestFailed(s) => HttpError::RequestFailed(s),
+            http::Error::DestinationNotAllowed(s) => HttpError::DestinationNotAllowed(s),
+            http::Error::Body(e) => HttpError::Body(e.into()),
+            http::Error::Unauthorized(s) => HttpError::Unauthorized(s),
             http::Error::InvalidUrl(u) => HttpError::InvalidUrl {
                 url: u.url,
                 error: u.error,
@@ -83,7 +95,7 @@ impl From<http::Error> for HttpError {
 pub struct Response {
     /// The HTTP status code.
     pub status: u16,
-    /// Response headers as name-value pairs.
+    /// Response headers as name-value pairs, with values converted lossily from UTF-8.
     pub headers: Vec<(String, String)>,
     /// The response body. Read on demand to avoid unnecessary allocation.
     pub body: Data,
@@ -93,7 +105,12 @@ impl From<http::Response> for Response {
     fn from(r: http::Response) -> Self {
         Response {
             status: r.status,
-            headers: r.headers,
+            headers: r
+                .headers
+                .entries()
+                .into_iter()
+                .map(|(name, value)| (name, String::from_utf8_lossy(&value).into_owned()))
+                .collect(),
             body: Data::from(r.body),
         }
     }
@@ -130,15 +147,7 @@ impl From<http::Response> for Response {
 /// }
 /// ```
 pub fn invoke(request: Request) -> Result<Response, HttpError> {
-    match request.request_timeout() {
-        // Saturate rather than wrap: a duration beyond u64::MAX ms is still an
-        // effectively-unbounded timeout, so clamping to the max is the safe read.
-        Some(timeout) => {
-            let timeout_milliseconds = u64::try_from(timeout.as_millis()).unwrap_or(u64::MAX);
-            http::invoke_with_timeout(request.into(), timeout_milliseconds)
-        }
-        None => http::invoke(request.into()),
-    }
-    .map(Into::into)
-    .map_err(Into::into)
+    http::invoke(request.into())
+        .map(Into::into)
+        .map_err(Into::into)
 }

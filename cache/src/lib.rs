@@ -2,6 +2,8 @@
 //!
 //! This crate provides interfaces like get() and set(), integrated with
 //! the momento-functions-bytes crate for efficient buffer management.
+//!
+//! Functions aren't attached to a cache, so every call names the cache it targets.
 
 mod cache_interfaces;
 mod errors;
@@ -19,3 +21,5 @@ pub use errors::{
 pub use set_if::{
     ConditionalSetResult, GetWithHashValue, SetIfCondition, SetIfHashCondition, SetIfHashResult,
 };
+
+pub use wit::momento::serverless_cache::types::{Error as CacheError, Limit as CacheLimit};

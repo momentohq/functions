@@ -1,5 +1,8 @@
 use crate::IntoWebResponse;
-use crate::wit::exports::momento::web_function::guest_function_web::Response;
+use crate::wit::momento::web_function::response::{
+    self as wit_response, Responder as WitResponder,
+};
+use crate::wit::momento::web_function::types::Header;
 use momento_functions_bytes::Data;
 use momento_functions_bytes::encoding::Encode;
 use std::error::Error;
@@ -58,11 +61,17 @@ impl<R> IntoWebResponse for Result<R, WebError>
 where
     R: IntoWebResponse,
 {
-    fn response(self) -> Response {
+    fn response(self) -> WebResponse {
         match self {
             Ok(r) => r.response(),
-            Err(e) => e.response.response(),
+            Err(e) => e.response,
         }
+    }
+}
+
+impl IntoWebResponse for WebResponse {
+    fn response(self) -> WebResponse {
+        self
     }
 }
 
@@ -117,20 +126,61 @@ impl WebResponse {
         self.body = body;
         Ok(self)
     }
-}
 
-impl IntoWebResponse for WebResponse {
-    fn response(self) -> Response {
-        Response {
-            status: self.status,
-            headers: self.headers.into_iter().map(Into::into).collect(),
-            body: self.body.into(),
+    /// A response with a content type and a body that is already encoded.
+    pub(crate) fn with_content(status: u16, content_type: &str, body: impl Into<Data>) -> Self {
+        Self {
+            status,
+            headers: vec![("content-type".to_string(), content_type.to_string())],
+            body: body.into(),
         }
+    }
+
+    pub(crate) fn send(self, responder: WitResponder) -> Result<(), wit_response::ResponseError> {
+        WitResponder::send(
+            responder,
+            self.status,
+            &headers_to_wit(self.headers),
+            self.body.into(),
+        )
     }
 }
 
-impl From<(String, String)> for crate::wit::momento::web_function::web_function_support::Header {
-    fn from((name, value): (String, String)) -> Self {
-        Self { name, value }
+pub(crate) fn headers_to_wit(headers: Vec<(String, String)>) -> Vec<Header> {
+    headers
+        .into_iter()
+        .map(|(name, value)| Header { name, value })
+        .collect()
+}
+
+/// An error while replying to a request.
+#[derive(Debug, thiserror::Error)]
+pub enum ResponseError {
+    /// The client stopped listening. Nothing more will be delivered.
+    #[error("the client disconnected")]
+    Disconnected,
+    /// This invocation can't stream. Use [`crate::Responder::send`] instead.
+    #[error("this invocation can't stream a response")]
+    StreamingUnsupported,
+    /// The host rejected the input. The message names the field and why.
+    #[error("invalid response: {0}")]
+    Invalid(String),
+    /// A frame exceeded the per-frame byte limit.
+    #[error("a frame exceeded the limit of {0} bytes")]
+    TooLarge(u32),
+    /// A buffer body failed partway through.
+    #[error("the response body failed: {0}")]
+    Source(std::io::Error),
+}
+
+impl From<wit_response::ResponseError> for ResponseError {
+    fn from(error: wit_response::ResponseError) -> Self {
+        match error {
+            wit_response::ResponseError::Disconnected => Self::Disconnected,
+            wit_response::ResponseError::StreamingUnsupported => Self::StreamingUnsupported,
+            wit_response::ResponseError::Invalid(message) => Self::Invalid(message),
+            wit_response::ResponseError::TooLarge(limit) => Self::TooLarge(limit),
+            wit_response::ResponseError::Source(error) => Self::Source(error.into()),
+        }
     }
 }

@@ -1,6 +1,6 @@
 use crate::S3Error;
 use crate::wit::momento::aws_s3::aws_s3::{self as aws_s3};
-use momento_functions_aws_auth::CredentialsProvider;
+use momento_functions_aws_auth::{CredentialsProvider, RetryPolicy, RetryPolicyError};
 use momento_functions_bytes::{
     Data,
     encoding::{Encode, EncodeError, Extract, ExtractError},
@@ -113,11 +113,19 @@ pub struct PutObjectResponse {
 }
 
 impl S3Client {
-    /// Create a new S3 client.
-    pub fn new(credentials: &CredentialsProvider) -> Self {
-        Self {
-            client: aws_s3::Client::new(credentials),
-        }
+    /// Create a new client with the standard retry policy.
+    pub fn new(credentials: &CredentialsProvider) -> Result<Self, RetryPolicyError> {
+        Self::with_retry_policy(credentials, RetryPolicy::Standard)
+    }
+
+    /// Create a new client that retries failed calls according to `retry`.
+    pub fn with_retry_policy(
+        credentials: &CredentialsProvider,
+        retry: RetryPolicy,
+    ) -> Result<Self, RetryPolicyError> {
+        Ok(Self {
+            client: aws_s3::Client::new(credentials, retry)?,
+        })
     }
 
     /// Put an object into an S3 bucket.
@@ -164,18 +172,16 @@ impl S3Client {
                 key: key.into(),
             })
             .map_err(S3Error::from)?;
-        if let Some(wit_data) = output.body {
-            let data: Data = wit_data.into();
-            T::extract(data)
-                .map(|body| {
-                    Some(GetObjectResponse {
-                        body,
-                        metadata: output.metadata,
-                    })
+        let Some(output) = output else {
+            return Ok(None);
+        };
+        T::extract(Data::from(output.body))
+            .map(|body| {
+                Some(GetObjectResponse {
+                    body,
+                    metadata: output.metadata,
                 })
-                .map_err(|e| S3GetError::ExtractFailed { cause: e })
-        } else {
-            Ok(None)
-        }
+            })
+            .map_err(|e| S3GetError::ExtractFailed { cause: e })
     }
 }

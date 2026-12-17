@@ -1,24 +1,10 @@
-//! `log` adapter for Momento Functions
+//! `log` adapter for Momento Functions.
 //!
-//! This crate adapts [`log`](https://docs.rs/log) to Momento Functions. `log` is a standard logging crate,
-//! used widely across the ecosystem.
+//! This crate adapts [`log`](https://docs.rs/log) to Momento Functions. It is the stable name
+//! for [`momento-functions-host-log`](momento_functions_host_log), which implements the adapter
+//! on top of the host's `log` interface. Call [`init`] once when your function starts and use the
+//! `log` macros as usual.
 //!
-//! Functions use `wasm32-wasip2` as the target architecture.
-//! They use the [WIT](https://component-model.bytecodealliance.org/design/wit.html) [Component Model](https://component-model.bytecodealliance.org/)
-//! to describe the ABI.
-//!
-//! You are likely to be interested in the sibling crates:
-//! * [`momento-functions`](https://crates.io/crates/momento-functions): Code generators for Functions.
-//! * [`momento-functions-host`](https://crates.io/crates/momento-functions-host): Interfaces and tools for calling host interfaces.
+//! Log destinations and levels are configured on the function in the control plane, not in code.
 
-use momento_functions_host::logging::{LogConfiguration, LogConfigurationError};
-
-use crate::host_logging::HostLog;
-mod host_logging;
-
-/// Entrypoint for configuring logs to be delivered to a destination(s)
-pub fn configure_logs(
-    configurations: impl IntoIterator<Item = LogConfiguration>,
-) -> Result<(), LogConfigurationError> {
-    HostLog::init(configurations)
-}
+pub use momento_functions_host_log::init;

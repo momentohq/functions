@@ -1,6 +1,6 @@
 [package]
 name = "momento-functions"
-description = "Support crate for Momento Functions"
+description = "Momento Functions: one crate for everything a function can do"
 version.workspace = true
 authors.workspace = true
 repository.workspace = true
@@ -10,126 +10,48 @@ readme.workspace = true
 keywords.workspace = true
 categories.workspace = true
 
-[[example]]
-name = "cache-scalar"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "dynamodb-accelerator"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "fine-foods-embeddings"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "function-environment"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "logging-extended"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "logging"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "reading-and-sending-headers"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "s3-get"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "s3-put"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "secrets-manager-get"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "spawn-function"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "spawn-function-json"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "token-vending-machine"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "turbopuffer-index"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "turbopuffer-index-articles"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "turbopuffer-recommend-articles"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "turbopuffer-search"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "turbopuffer-search-articles"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "valkey-cluster-vector-index"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "valkey-cluster-vector-search"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "valkey-vector-embeddings"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "valkey-vector-index"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "valkey-vector-search"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "web-function"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "web-function-json-greeter"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "web-function-token-metadata"
-crate-type = ["cdylib"]
-
-[[example]]
-name = "environment-variables"
-crate-type = ["cdylib"]
+[features]
+default = [
+    "aws",
+    "bytes",
+    "cache",
+    "event",
+    "guest-event",
+    "guest-web",
+    "http",
+    "log",
+    "token",
+    "valkey",
+]
+aws = ["aws-auth", "aws-ddb", "aws-lambda", "aws-s3", "aws-secrets-manager"]
+aws-auth = ["dep:momento-functions-aws-auth"]
+aws-ddb = ["aws-auth", "dep:momento-functions-aws-ddb"]
+aws-lambda = ["aws-auth", "dep:momento-functions-aws-lambda"]
+aws-s3 = ["aws-auth", "dep:momento-functions-aws-s3"]
+aws-secrets-manager = ["aws-auth", "dep:momento-functions-aws-secrets-manager"]
+bytes = ["dep:momento-functions-bytes"]
+cache = ["dep:momento-functions-cache", "dep:momento-functions-cache-list"]
+event = ["dep:momento-functions-event"]
+guest-event = ["dep:momento-functions-guest-event"]
+guest-web = ["dep:momento-functions-guest-web"]
+http = ["dep:momento-functions-http"]
+log = ["dep:momento-functions-log"]
+token = ["dep:momento-functions-token"]
+valkey = ["dep:momento-functions-valkey"]
 
 [dependencies]
-momento-functions-host  = { workspace = true }
-momento-functions-wit   = { workspace = true }
-
-serde                   = { workspace = true }
-serde_json              = { workspace = true }
-
-tiktoken-rs             = { workspace = true }
-
-[dev-dependencies]
-momento-functions-log   = { workspace = true }
-
-itertools               = { workspace = true }
-log                     = { workspace = true }
-sha2                    = { workspace = true }
+momento-functions-aws-auth            = { workspace = true, optional = true }
+momento-functions-aws-ddb             = { workspace = true, optional = true }
+momento-functions-aws-lambda          = { workspace = true, optional = true }
+momento-functions-aws-s3              = { workspace = true, optional = true }
+momento-functions-aws-secrets-manager = { workspace = true, optional = true }
+momento-functions-bytes               = { workspace = true, optional = true }
+momento-functions-cache               = { workspace = true, optional = true }
+momento-functions-cache-list          = { workspace = true, optional = true }
+momento-functions-event               = { workspace = true, optional = true }
+momento-functions-guest-event         = { workspace = true, optional = true }
+momento-functions-guest-web           = { workspace = true, optional = true }
+momento-functions-http                = { workspace = true, optional = true }
+momento-functions-log                 = { workspace = true, optional = true }
+momento-functions-token               = { workspace = true, optional = true }
+momento-functions-valkey              = { workspace = true, optional = true }

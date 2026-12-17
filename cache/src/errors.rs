@@ -1,6 +1,6 @@
 use momento_functions_bytes::encoding::{EncodeError, ExtractError};
 
-use crate::wit::momento::cache_scalar::cache_scalar;
+use crate::wit::momento::serverless_cache::types;
 
 /// An error occurred when setting a value in the cache.
 #[derive(thiserror::Error, Debug)]
@@ -13,7 +13,7 @@ pub enum CacheSetError<E: EncodeError> {
     },
     /// An error occurred when calling the host cache function.
     #[error(transparent)]
-    CacheError(#[from] cache_scalar::Error),
+    CacheError(#[from] types::Error),
 }
 
 /// An error occurred when getting a value from the cache.
@@ -27,7 +27,7 @@ pub enum CacheGetError<E: ExtractError> {
     },
     /// An error occurred when calling the host cache function.
     #[error(transparent)]
-    CacheError(#[from] cache_scalar::Error),
+    CacheError(#[from] types::Error),
 }
 
 /// An error occurred when conditionally setting a value in the cache.
@@ -41,7 +41,7 @@ pub enum CacheSetIfError<E: EncodeError> {
     },
     /// An error occurred when calling the host cache function.
     #[error(transparent)]
-    CacheError(#[from] cache_scalar::Error),
+    CacheError(#[from] types::Error),
 }
 
 /// An error occurred when deleting a value from the cache.
@@ -49,7 +49,7 @@ pub enum CacheSetIfError<E: EncodeError> {
 pub enum CacheDeleteError {
     /// An error occurred when calling the host cache function.
     #[error(transparent)]
-    CacheError(#[from] cache_scalar::Error),
+    CacheError(#[from] types::Error),
 }
 
 /// An error occurred when getting a value with its hash from the cache.
@@ -63,7 +63,7 @@ pub enum CacheGetWithHashError<E: ExtractError> {
     },
     /// An error occurred when calling the host cache function.
     #[error(transparent)]
-    CacheError(#[from] cache_scalar::Error),
+    CacheError(#[from] types::Error),
 }
 
 /// An error occurred when conditionally setting a value based on hash comparison.
@@ -77,5 +77,5 @@ pub enum CacheSetIfHashError<E: EncodeError> {
     },
     /// An error occurred when calling the host cache function.
     #[error(transparent)]
-    CacheError(#[from] cache_scalar::Error),
+    CacheError(#[from] types::Error),
 }

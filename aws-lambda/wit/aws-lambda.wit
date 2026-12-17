@@ -1,0 +1,51 @@
+package momento:aws-lambda@2.0.0;
+
+interface aws-lambda {
+    use momento:aws-auth/aws-auth@2.0.0.{credentials-provider, retry-policy, retry-policy-error};
+    use momento:bytes/bytes@2.0.0.{buffer, data};
+
+    variant lambda-error {
+        /// The request was not authorized.
+        unauthorized(string),
+        /// The request was malformed.
+        malformed(string),
+        /// The request failed for some other reason.
+        other(string),
+        /// Lambda is throttling requests. Transient; back off and retry.
+        throttled(string),
+    }
+
+    record invoke-request {
+        function-name: string,
+        qualifier: option<string>,
+        payload: option<data>,
+        invocation-type: invocation-type,
+    }
+    variant invocation-type {
+        request-response(invoke-synchronous-parameters),
+        event,
+        dry-run,
+    }
+    record invoke-synchronous-parameters {
+        log-type: option<log-type>,
+        client-context: option<string>,
+    }
+    variant log-type {
+        tail,
+    }
+    record invoke-output {
+        status-code: s32,
+        payload: option<buffer>,
+        log-result: option<string>,
+        executed-version: option<string>,
+    }
+
+    resource client {
+        constructor(credentials: borrow<credentials-provider>, retry: retry-policy) -> result<client, retry-policy-error>;
+        invoke: func(request: invoke-request) -> result<invoke-output, lambda-error>;
+    }
+}
+
+world imports {
+    import aws-lambda;
+}

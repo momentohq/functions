@@ -17,7 +17,16 @@ pub struct InvokeRequest {
     function_name: String,
     qualifier: Option<String>,
     payload: Option<Data>,
-    invocation_type: wit::InvocationType,
+    mode: Mode,
+    log_tail: bool,
+    client_context: Option<String>,
+}
+
+#[derive(Clone, Copy)]
+enum Mode {
+    RequestResponse,
+    Event,
+    DryRun,
 }
 
 impl InvokeRequest {
@@ -27,12 +36,9 @@ impl InvokeRequest {
             function_name: function_name.into(),
             qualifier: None,
             payload: None,
-            invocation_type: wit::InvocationType::RequestResponse(
-                wit::InvokeSynchronousParameters {
-                    log_type: None,
-                    client_context: None,
-                },
-            ),
+            mode: Mode::RequestResponse,
+            log_tail: false,
+            client_context: None,
         }
     }
 
@@ -50,30 +56,31 @@ impl InvokeRequest {
 
     /// Invoke asynchronously: Lambda queues the event and the response has no payload.
     pub fn event(mut self) -> Self {
-        self.invocation_type = wit::InvocationType::Event;
+        self.mode = Mode::Event;
         self
     }
 
     /// Validate the parameters and permissions without running the function.
     pub fn dry_run(mut self) -> Self {
-        self.invocation_type = wit::InvocationType::DryRun;
+        self.mode = Mode::DryRun;
         self
     }
 
     /// Return the last 4 KB of the function's execution log in the response.
-    /// Only meaningful for synchronous invocations.
+    ///
+    /// Only used by synchronous invocations; [`event`](Self::event) and
+    /// [`dry_run`](Self::dry_run) ignore it, whatever order the calls are made in.
     pub fn with_log_tail(mut self) -> Self {
-        if let wit::InvocationType::RequestResponse(parameters) = &mut self.invocation_type {
-            parameters.log_type = Some(wit::LogType::Tail);
-        }
+        self.log_tail = true;
         self
     }
 
-    /// Pass client context to the function. Only meaningful for synchronous invocations.
+    /// Pass client context to the function.
+    ///
+    /// Only used by synchronous invocations; [`event`](Self::event) and
+    /// [`dry_run`](Self::dry_run) ignore it, whatever order the calls are made in.
     pub fn with_client_context(mut self, client_context: impl Into<String>) -> Self {
-        if let wit::InvocationType::RequestResponse(parameters) = &mut self.invocation_type {
-            parameters.client_context = Some(client_context.into());
-        }
+        self.client_context = Some(client_context.into());
         self
     }
 }
@@ -84,7 +91,16 @@ impl From<InvokeRequest> for wit::InvokeRequest {
             function_name: request.function_name,
             qualifier: request.qualifier,
             payload: request.payload.map(Into::into),
-            invocation_type: request.invocation_type,
+            invocation_type: match request.mode {
+                Mode::RequestResponse => {
+                    wit::InvocationType::RequestResponse(wit::InvokeSynchronousParameters {
+                        log_type: request.log_tail.then_some(wit::LogType::Tail),
+                        client_context: request.client_context,
+                    })
+                }
+                Mode::Event => wit::InvocationType::Event,
+                Mode::DryRun => wit::InvocationType::DryRun,
+            },
         }
     }
 }

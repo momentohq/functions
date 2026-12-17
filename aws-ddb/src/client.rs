@@ -24,6 +24,9 @@ pub enum DynamoDBError {
         #[from]
         cause: serde_json::error::Error,
     },
+    /// The response body failed while it was being read.
+    #[error("Failed to read the response from the host: {0}")]
+    Body(#[from] std::io::Error),
     /// An error from the DynamoDB host interface.
     #[error(transparent)]
     Dynamo(#[from] aws_ddb::DdbError),
@@ -149,7 +152,7 @@ impl DynamoDBClient {
 
         match output.item {
             Some(item) => {
-                let bytes = Data::from(item).into_bytes();
+                let bytes = Data::from(item).try_into_bytes()?;
                 Ok(serde_json::from_slice(&bytes)?)
             }
             None => Ok(None),

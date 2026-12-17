@@ -13,8 +13,7 @@ struct Response {
 
 invoke!(greet);
 fn greet(Json(request): Json<Request>) -> WebResult<Json<Response>> {
-    // Simple topic destination. Uses the default log level of INFO for both
-    // system and function logs.
+    // Destinations and levels come from the function's configuration, not from code.
     momento_functions_host_log::init()?;
 
     log::info!("Received request: {request:?}");

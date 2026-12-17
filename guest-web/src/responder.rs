@@ -113,7 +113,10 @@ impl SseEvent {
         }
     }
 
-    /// Create a new SSE event with an event ID
+    /// Create a new SSE event with an event ID.
+    ///
+    /// The host requires at least one of an event type or data, so sending this alone fails with
+    /// [`ResponseError::Invalid`]. Add one with [`SseEvent::with_event`] or [`SseEvent::with_data`].
     pub fn from_event_id(event: impl Into<String>) -> Self {
         Self {
             event: None,

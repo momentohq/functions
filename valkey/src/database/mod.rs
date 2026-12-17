@@ -33,8 +33,10 @@
 //!
 //! # TTLs
 //!
-//! `ttl: None` means no expiry, which is Valkey's behavior. Overwriting a key with a plain `SET`,
-//! or `SET ... XX` without a TTL, clears the TTL the key had.
+//! A TTL must be between 1 millisecond and 100 years; anything else is rejected with
+//! [`DatabaseError::InvalidArgument`] before it is sent. `ttl: None` means no expiry, which is
+//! Valkey's behavior. Overwriting a key with a plain `SET`, or `SET ... XX` without a TTL,
+//! clears the TTL the key had.
 //!
 //! # Multiple keys
 //!

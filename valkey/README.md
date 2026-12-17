@@ -71,9 +71,11 @@ let _in_range = database.sorted_set_fetch_by_score(
 );
 ```
 
-`ttl: None` means no expiry, which is Valkey's behavior. Setting a key without a TTL, including
-`set_if_present`, clears the TTL it had. Ranges follow Momento: the start is inclusive, the end
-is exclusive, and negative indexes count from the back.
+A TTL must be between 1 millisecond and 100 years; anything else is rejected with
+`DatabaseError::InvalidArgument` before it is sent. `ttl: None` means no expiry, which is
+Valkey's behavior. Setting a key without a TTL, including `set_if_present`, clears the TTL it
+had. Ranges follow Momento: the start is inclusive, the end is exclusive, and negative indexes
+count from the back.
 
 ### Supported
 

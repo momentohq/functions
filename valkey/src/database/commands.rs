@@ -15,10 +15,17 @@ fn invalid(message: impl Into<String>) -> DatabaseError {
     DatabaseError::InvalidArgument(message.into())
 }
 
+/// The longest TTL accepted: 100 years. Valkey adds the TTL to the current time and refuses an
+/// expiry that overflows, so an arbitrary `Duration` can't be passed through.
+pub(crate) const MAX_TTL: Duration = Duration::from_secs(100 * 366 * 24 * 60 * 60);
+
 /// Whole milliseconds as decimal text. Valkey rejects an expiry of zero, and a
 /// shorter duration would silently round to it.
 pub(crate) fn ttl_argument(ttl: Duration) -> Result<Data, DatabaseError> {
-    match i64::try_from(ttl.as_millis()).unwrap_or(i64::MAX) {
+    if ttl > MAX_TTL {
+        return Err(invalid("ttl must be at most 100 years"));
+    }
+    match ttl.as_millis() {
         0 => Err(invalid("ttl must be at least 1 millisecond")),
         millis => Ok(text(millis)),
     }
@@ -537,9 +544,15 @@ mod tests {
     }
 
     #[test]
-    fn huge_ttls_saturate() {
-        let command = update_ttl(Data::from("k"), Duration::MAX, ExpireCondition::Always);
-        assert_eq!(built(command), ["PEXPIRE", "k", "9223372036854775807"]);
+    fn ttls_beyond_what_valkey_accepts_are_rejected() {
+        for ttl in [Duration::MAX, MAX_TTL + Duration::from_millis(1)] {
+            assert!(rejected(update_ttl(
+                Data::from("k"),
+                ttl,
+                ExpireCondition::Always
+            )));
+        }
+        assert!(update_ttl(Data::from("k"), MAX_TTL, ExpireCondition::Always).is_ok());
     }
 
     #[test]

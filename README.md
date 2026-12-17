@@ -52,7 +52,7 @@ momento-functions-bytes     = { version = "0" }
 momento-functions-guest-web = { version = "0" }
 ```
 
-For a Spawn function, swap `guest-web` for `guest-spawn`. Other capabilities
+For an Event function, swap `guest-web` for `guest-event`. Other capabilities
 live in their own focused crates — add them as you go: `momento-functions-cache`,
 `momento-functions-http`, `momento-functions-token`, `momento-functions-topic`,
 `momento-functions-valkey`, `momento-functions-aws-s3`,
@@ -75,7 +75,7 @@ fn ping(_payload: Data) -> &'static str {
 
 `Data` is a buffer that can stay on the host instead of being copied into your
 function's memory — useful when you're just passing bodies through. Call
-`Data::try_into_bytes()` when you actually need the bytes, or read it through
+`Data::into_bytes()` when you actually need the bytes, or read it through
 `std::io::Read` to process a request body as it arrives.
 
 For typed JSON in/out, swap the payload type for `momento_functions_bytes::encoding::Json<T>`:

@@ -3,42 +3,50 @@ resolver = "2"
 
 members = [
     "aws-auth",
-    "aws-ddb",
-    "aws-s3",
-    "aws-secrets-manager",
     "bytes",
-    "cache",
-    "cache-list",
     "collections-common",
-    "guest-spawn",
+    "event",
+    "guest-event",
     "guest-web",
     "log",
     "momento-functions",
     "momento-functions-host",
     "momento-functions-wit",
-    "http",
-    "spawn",
     "token",
+
+    "examples/environment-variables",
+    "examples/event-function",
+    "examples/event-function-json",
+    "examples/function-environment",
+    "examples/reading-and-sending-headers",
+    "examples/web-function",
+    "examples/web-function-json-greeter",
+    "examples/web-function-token-metadata",
+]
+
+# Still on the interfaces that came before Functions Next. Each returns to
+# `members` as it moves over.
+exclude = [
+    "aws-ddb",
+    "aws-s3",
+    "aws-secrets-manager",
+    "cache",
+    "cache-list",
+    "http",
     "topic",
     "valkey",
 
-    # V2 examples
     "examples/cache-scalar",
     "examples/dynamodb-accelerator",
     "examples/dynamodb-cache-core",
     "examples/dynamodb-cache-federated",
     "examples/dynamodb-cache-proxy",
-    "examples/environment-variables",
     "examples/fine-foods-embeddings",
-    "examples/function-environment",
     "examples/logging",
     "examples/logging-extended",
-    "examples/reading-and-sending-headers",
     "examples/s3-get",
     "examples/s3-put",
     "examples/secrets-manager-get",
-    "examples/spawn-function",
-    "examples/spawn-function-json",
     "examples/sse-proxy",
     "examples/token-vending-machine",
     "examples/turbopuffer-index",
@@ -49,9 +57,6 @@ members = [
     "examples/valkey-cluster-vector-index",
     "examples/valkey-cluster-vector-search",
     "examples/valkey-vector-embeddings",
-    "examples/web-function",
-    "examples/web-function-json-greeter",
-    "examples/web-function-token-metadata",
 ]
 
 [workspace.package]
@@ -75,7 +80,8 @@ momento-functions-aws-secrets-manager = { version = "0", path = "aws-secrets-man
 momento-functions-bytes      = { version = "0", path = "bytes" }
 momento-functions-cache      = { version = "0", path = "cache" }
 momento-functions-collections-common = { version = "0", path = "collections-common" }
-momento-functions-guest-spawn = { version = "0", path = "guest-spawn" }
+momento-functions-event      = { version = "0", path = "event" }
+momento-functions-guest-event = { version = "0", path = "guest-event" }
 momento-functions-guest-web  = { version = "0", path = "guest-web" }
 momento-functions-host   = { version = "0", path = "momento-functions-host" }
 momento-functions-host-log = { version = "0", path = "log" }

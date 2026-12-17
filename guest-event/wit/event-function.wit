@@ -1,0 +1,42 @@
+package momento:event-function@1.0.0;
+
+interface types {
+    use momento:bytes/bytes@2.0.0.{buffer};
+
+    record event {
+        // Stable across delivery attempts. Use it to make handling idempotent.
+        event-id: string,
+        // Unique to this attempt.
+        invocation-id: string,
+        // 1 on first delivery.
+        attempt: u32,
+        // Complete and replayable on every attempt.
+        payload: buffer,
+    }
+
+    record retry-request {
+        note: option<string>,
+        // Minimum wait before the next attempt. The host may wait longer.
+        delay-ms: option<u32>,
+    }
+
+    variant event-error {
+        // Not retried, we failed, full stop.
+        failed(option<string>),
+        // Transient. Retried until the function's attempt limit, then treated
+        // as `failed`. Best-effort functions are never retried.
+        // This will be used for "at-least-once" event functions TBD
+        retry(retry-request),
+    }
+}
+
+interface handler {
+    use types.{event, event-error};
+
+    // Remember, this is like the legacy "spawn" function, but properly named now
+    handle: func(event: event) -> result<option<string>, event-error>;
+}
+
+world event {
+    export handler;
+}

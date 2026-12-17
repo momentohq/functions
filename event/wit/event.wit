@@ -1,0 +1,36 @@
+package momento:event@1.0.0;
+
+interface event {
+    use momento:bytes/bytes@2.0.0.{data, stream-error};
+
+    variant limit {
+        // The target function is already running its maximum concurrent invocations.
+        concurrency,
+        // The payload exceeded the event payload size limit, in bytes.
+        payload-size(u64),
+        // Events are being triggered faster than the account's event rate limit.
+        rate,
+        // The target function's at-least-once backlog is full.
+        backlog,
+    }
+
+    variant trigger-error {
+        function-not-found,
+        // The caller's execution role doesn't allow invoking this function.
+        permission-denied,
+        limit-exceeded(limit),
+        // A data::buffer payload failed while the host was reading it.
+        payload(stream-error),
+        internal-error,
+    }
+
+    // Fire-and-forget. Returns the event id. A data::buffer payload is read to
+    // the end by the host before returning. ok means the payload was accepted
+    // (and durably stored, for at-least-once functions). Delivery mode is set
+    // on the event function, not per call.
+    trigger: func(function: string, payload: data) -> result<string, trigger-error>;
+}
+
+world imports {
+    import event;
+}

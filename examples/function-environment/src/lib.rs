@@ -5,14 +5,12 @@ invoke!(function_environment);
 fn function_environment(_payload: Data) -> String {
     let env = WebEnvironment::load();
     format!(
-        r#"Cache: {},
-Function: {},
+        r#"Function: {},
 Invocation ID: {},
 Query parameters: {},
 HTTP method: {}
 HTTP path: {}
 "#,
-        env.cache_name(),
         env.function_name(),
         env.invocation_id(),
         env.query_parameters()

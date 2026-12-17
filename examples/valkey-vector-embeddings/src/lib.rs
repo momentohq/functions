@@ -2,8 +2,7 @@
 //! embedding producer used by the other valkey-vector-* examples.
 
 use momento_functions_bytes::encoding::{Extract, Json};
-use momento_functions_guest_web::{WebEnvironment, WebResponse, WebResult, invoke};
-use momento_functions_host_log::{LogDestination, configure_logs};
+use momento_functions_guest_web::{WebResponse, WebResult, invoke};
 use momento_functions_http::{Request as HttpRequest, invoke as http_invoke};
 use serde::{Deserialize, Serialize};
 
@@ -62,7 +61,6 @@ fn get_embeddings(mut documents: Vec<String>) -> WebResult<Vec<EmbeddingData>> {
 }
 
 fn setup_logging() -> WebResult<()> {
-    let env = WebEnvironment::load();
-    configure_logs([LogDestination::topic(env.function_name()).into()])?;
+    momento_functions_host_log::init()?;
     Ok(())
 }

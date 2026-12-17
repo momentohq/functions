@@ -17,7 +17,6 @@ use example_dynamodb_cache_core::{
 };
 use momento_functions_bytes::Data;
 use momento_functions_guest_web::{WebEnvironment, WebError, WebResponse, WebResult, invoke};
-use momento_functions_host_log::{LogDestination, configure_logs};
 use momento_functions_http::{Authorization, IamRole};
 
 /// The caller's placeholder signature and Momento credentials. The federated
@@ -34,7 +33,7 @@ const STRIPPED_HEADERS: &[&str] = &[
 invoke!(dynamodb_cache_federated);
 fn dynamodb_cache_federated(body: Data) -> WebResult<WebResponse> {
     let env = WebEnvironment::load();
-    configure_logs([LogDestination::topic(env.function_name()).into()])?;
+    momento_functions_host_log::init()?;
 
     let role_arn = require_env("ROLE_ARN")?;
     let region = require_env("DYNAMODB_REGION")?;

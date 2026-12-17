@@ -15,8 +15,7 @@
 use std::time::Duration;
 
 use momento_functions_bytes::{Data, encoding::Json};
-use momento_functions_guest_web::{WebEnvironment, WebResponse, WebResult, invoke};
-use momento_functions_host_log::{LogDestination, configure_logs};
+use momento_functions_guest_web::{WebResponse, WebResult, invoke};
 use momento_functions_token::{
     CachePermissions, Permissions, TopicPermissions, generate_disposable_token,
 };
@@ -31,8 +30,7 @@ struct Response {
 
 invoke!(vend);
 fn vend(_payload: Data) -> WebResult<WebResponse> {
-    let env = WebEnvironment::load();
-    configure_logs([LogDestination::topic(env.function_name()).into()])?;
+    momento_functions_host_log::init()?;
 
     log::debug!("received request to generate a disposable token");
     let permissions = Permissions::new()

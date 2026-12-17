@@ -7,8 +7,7 @@
 
 use itertools::Itertools;
 use momento_functions_bytes::encoding::{Extract, Json};
-use momento_functions_guest_web::{WebEnvironment, WebError, WebResponse, WebResult, invoke};
-use momento_functions_host_log::{LogDestination, configure_logs};
+use momento_functions_guest_web::{WebError, WebResponse, WebResult, invoke};
 use momento_functions_http::{Request as HttpRequest, invoke as http_invoke};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -215,7 +214,6 @@ fn get_embeddings(
 }
 
 fn setup_logging() -> WebResult<()> {
-    let env = WebEnvironment::load();
-    configure_logs([LogDestination::topic(env.function_name()).into()])?;
+    momento_functions_host_log::init()?;
     Ok(())
 }

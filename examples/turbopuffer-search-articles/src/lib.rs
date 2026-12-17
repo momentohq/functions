@@ -9,8 +9,7 @@ use std::time::Duration;
 
 use momento_functions_bytes::encoding::{Extract, Json};
 use momento_functions_cache as cache;
-use momento_functions_guest_web::{WebEnvironment, WebError, WebResponse, WebResult, invoke};
-use momento_functions_host_log::{LogDestination, configure_logs};
+use momento_functions_guest_web::{WebError, WebResponse, WebResult, invoke};
 use momento_functions_http::{Request as HttpRequest, invoke as http_invoke};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -131,7 +130,7 @@ fn search(Json(request): Json<Request>) -> WebResult<WebResponse> {
 
 fn get_cached_query_embedding(query: String) -> WebResult<Vec<f32>> {
     log::debug!("Checking if embeddings are already cached for \"{query}\"");
-    if let Some(hit) = cache::get::<Vec<u8>>(query.clone())? {
+    if let Some(hit) = cache::get::<Vec<u8>>(cache_name(), query.clone())? {
         log::debug!("cache hit");
         return Ok(hit
             .as_chunks::<4>()
@@ -159,7 +158,7 @@ fn get_cached_query_embedding(query: String) -> WebResult<Vec<f32>> {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(DEFAULT_TTL_SECONDS);
-    cache::set(query, bytes, Duration::from_secs(ttl))?;
+    cache::set(cache_name(), query, bytes, Duration::from_secs(ttl))?;
     Ok(embedding.embedding)
 }
 
@@ -187,8 +186,7 @@ fn get_embeddings(query: String) -> WebResult<Vec<EmbeddingData>> {
 }
 
 fn setup_logging() -> WebResult<()> {
-    let env = WebEnvironment::load();
-    configure_logs([LogDestination::topic(env.function_name()).into()])?;
+    momento_functions_host_log::init()?;
     Ok(())
 }
 
@@ -227,4 +225,9 @@ pub enum ComparisonOp {
     Gte,
     Glob,
     NotGlob,
+}
+
+/// Functions aren't attached to a cache, so the function is deployed with `CACHE_NAME` set.
+fn cache_name() -> String {
+    std::env::var("CACHE_NAME").unwrap_or_else(|_| "default-cache".to_string())
 }

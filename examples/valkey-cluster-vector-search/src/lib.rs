@@ -6,10 +6,9 @@
 use std::{collections::HashMap, mem::take};
 
 use momento_functions_bytes::encoding::{Extract, Json};
-use momento_functions_guest_web::{WebEnvironment, WebError, WebResponse, WebResult, invoke};
-use momento_functions_host_log::{LogDestination, configure_logs};
+use momento_functions_guest_web::{WebError, WebResponse, WebResult, invoke};
 use momento_functions_http::{Request as HttpRequest, invoke as http_invoke};
-use momento_functions_valkey::{ClusterClient, Command, Value, get_managed_cluster_client};
+use momento_functions_valkey::{Client, Command, Value, get_managed_cluster_client};
 use serde::{Deserialize, Serialize};
 use sha2::Digest;
 
@@ -40,7 +39,7 @@ fn search(Json(body): Json<Request>) -> WebResult<WebResponse> {
     let query_hash: [u8; 32] = hasher.finalize().into();
 
     let cluster_name = std::env::var("CLUSTER_NAME").unwrap_or_default();
-    let client = get_managed_cluster_client(&cluster_name);
+    let client = get_managed_cluster_client(&cluster_name)?;
     let query_embedding = get_cached_query_embedding(query, query_hash, &client)?;
 
     let mut cmd = Command::builder("FT.SEARCH");
@@ -236,7 +235,7 @@ fn expect_data(value: Value, what: &str) -> WebResult<Vec<u8>> {
 fn get_cached_query_embedding(
     query: String,
     query_hash: [u8; 32],
-    client: &ClusterClient,
+    client: &Client,
 ) -> WebResult<Vec<u8>> {
     match client.command(Command::get(query_hash.to_vec()))? {
         Value::Data(data) => {
@@ -293,7 +292,6 @@ fn get_embedding(query: &str) -> WebResult<Vec<f32>> {
 }
 
 fn setup_logging() -> WebResult<()> {
-    let env = WebEnvironment::load();
-    configure_logs([LogDestination::topic(env.function_name()).into()])?;
+    momento_functions_host_log::init()?;
     Ok(())
 }

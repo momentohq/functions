@@ -4,6 +4,8 @@ use momento_functions_cache::{self as cache, ConditionalSetResult, SetIfConditio
 use momento_functions_guest_web::WebResult;
 use serde_json::Value;
 
+use crate::cache_name::cache_name;
+
 use crate::{
     CachedResponse, KeyAttributes, WriteAction, cacheable_get_item, items_to_invalidate, tombstone,
 };
@@ -63,7 +65,7 @@ fn get_item(
     };
     let key = item.cache_key();
 
-    match cache::get::<Vec<u8>>(key.clone()) {
+    match cache::get::<Vec<u8>>(cache_name(), key.clone()) {
         Ok(Some(hit)) if tombstone::is_tombstone(&hit) => {
             log::info!("GetItem: recently written; reading through without caching");
             return forward(body);
@@ -96,7 +98,13 @@ fn fill(key: Vec<u8>, response: &CachedResponse) {
         Ok(value) => value,
         Err(e) => return log::warn!("GetItem: could not encode response: {e}"),
     };
-    match cache::set_if(key, value, GET_ITEM_TTL, SetIfCondition::Absent) {
+    match cache::set_if(
+        cache_name(),
+        key,
+        value,
+        GET_ITEM_TTL,
+        SetIfCondition::Absent,
+    ) {
         Ok(ConditionalSetResult::Stored(())) => {}
         Ok(ConditionalSetResult::NotStored) => {
             log::info!("GetItem: not cached; item was written during the read")

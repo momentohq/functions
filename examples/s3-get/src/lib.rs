@@ -1,8 +1,7 @@
-use momento_functions_aws_auth::{Authorization, IamRole, provider};
+use momento_functions_aws_auth::provider;
 use momento_functions_aws_s3::S3Client;
 use momento_functions_bytes::encoding::Json;
-use momento_functions_guest_web::{WebEnvironment, WebResponse, WebResult, invoke};
-use momento_functions_host_log::{LogDestination, configure_logs};
+use momento_functions_guest_web::{WebResponse, WebResult, invoke};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Deserialize)]
@@ -27,16 +26,10 @@ struct MyStructure {
 
 invoke!(s3_get);
 fn s3_get(Json(request): Json<Request>) -> WebResult<WebResponse> {
-    let env = WebEnvironment::load();
-    configure_logs([LogDestination::topic(env.function_name()).into()])?;
+    momento_functions_host_log::init()?;
 
-    let credentials = provider(
-        &Authorization::Federated(IamRole {
-            role_arn: request.role_arn,
-        }),
-        "us-west-2",
-    )?;
-    let client = S3Client::new(&credentials);
+    let credentials = provider(&request.role_arn, "us-west-2")?;
+    let client = S3Client::new(&credentials)?;
 
     log::info!(
         "getting object from s3, bucket {}, key {}",

@@ -6,11 +6,16 @@ A work in progress, you can learn more about Functions by reaching out to suppor
 
 Functions run on Momento's service hosts, and offer a powerful scripting capability.
 
-* Use the Momento host interfaces to interact with Momento features within your cache
+* Use the Momento host interfaces to interact with Momento caches and databases
 * Use the AWS host interfaces to use a managed, hot channel to talk to AWS resources
 * Use the HTTP host interfaces to reach out to anything you want
 
 This repository holds crates for Momento Functions guest code.
+
+> **The `preview` branch targets Functions Next**, the next generation of Functions, and will
+> become the `1.0` release of these crates. The host interfaces are defined in
+> [`wit-next/`](./wit-next/), which mirrors the definitions the Momento host implements. Functions
+> are account functions: they are not attached to a cache, so every cache call names its cache.
 
 To see some of what you can do with Functions, you can look at [the examples](./examples/).
 
@@ -48,16 +53,25 @@ guest macro and the off-guest buffer crate are enough:
 
 ```toml
 [dependencies]
-momento-functions-bytes     = { version = "0" }
-momento-functions-guest-web = { version = "0" }
+momento-functions-bytes     = { version = "1" }
+momento-functions-guest-web = { version = "1" }
 ```
 
-For a Spawn function, swap `guest-web` for `guest-spawn`. Other capabilities
-live in their own focused crates — add them as you go: `momento-functions-cache`,
-`momento-functions-http`, `momento-functions-token`, `momento-functions-topic`,
-`momento-functions-valkey`, `momento-functions-aws-s3`,
-`momento-functions-aws-secrets-manager`, `momento-functions-aws-auth`,
-`momento-functions-host-log`.
+For an event function, swap `guest-web` for `guest-event`. If you would rather have one
+dependency, `momento-functions` re-exports all of the crates below behind cargo features.
+
+| Crate | What it is for |
+|---|---|
+| `momento-functions-bytes` | `Data`, `Fields` and the `Encode` / `Extract` codecs |
+| `momento-functions-guest-web` | Web functions: `invoke!`, `web_handler!`, streaming and SSE responses |
+| `momento-functions-guest-event` | Event functions: `event_handler!` |
+| `momento-functions-event` | Trigger another function's event handler |
+| `momento-functions-valkey` | Valkey clients, and the [`Database` helpers](./valkey/README.md) for Momento databases |
+| `momento-functions-cache`, `momento-functions-cache-list` | Serverless cache scalars and lists |
+| `momento-functions-http` | Outbound HTTP, including SSE |
+| `momento-functions-host-log` (also `momento-functions-log`) | `log` adapter |
+| `momento-functions-token` | Momento token generation |
+| `momento-functions-aws-auth`, `-aws-s3`, `-aws-ddb`, `-aws-lambda`, `-aws-secrets-manager` | AWS clients over federated IAM roles |
 
 ### Write a Function
 
@@ -96,64 +110,28 @@ fn greet(Json(request): Json<Request>) -> Json<Response> {
 }
 ```
 
-For a portfolio of more substantial v2 Functions — cache, Valkey, HTTP
+For a portfolio of more substantial Functions — cache, Valkey, HTTP
 integrations (Turbopuffer, OpenAI), AWS S3 / Secrets Manager, disposable
-token vending, structured logging, Spawn — see [`examples/`](./examples/).
+token vending, structured logging, event functions — see [`examples/`](./examples/).
 Each is its own minimal crate so you can copy a `Cargo.toml` as a starter.
 
-### Build and deploy
+### Build and invoke
 
 **Build**: `cargo build --release`
 
-**Deploy**
-
-First, base64 encode the function, then upload. Note that the path here includes "manage". The output from
-using `curl -v` should include an HTTP status code of 204.
-
-```bash
-MOMENTO_CACHE_NAME=your_cache
-
-base64_data=$(cat target/wasm32-wasip2/release/hello.wasm | base64)
-
-curl -v \
-  https://api.cache.$MOMENTO_CELL_HOSTNAME/functions/manage/$MOMENTO_CACHE_NAME/ping \
-  -XPUT \
-  -H "authorization: $MOMENTO_API_KEY" \
-  -H "Content-Type: application/json" \
-  --data "{\"inline_wasm\":\"$base64_data\"}"
-```
-
-Alternatively, you can use the [Momento CLI](https://github.com/momentohq/momento-cli),
-which will handle the encoding for you:
-
-```bash
-momento preview function put-function \
-   --cache-name "$MOMENTO_CACHE_NAME" \
-   --name ping \
-   --wasm-file target/wasm32-wasip2/release/hello.wasm
-```
-
 **Invoke**
 
-Invoke the function by sending a request directly to the function name.
+Functions Next are account functions. Invoke one by its name:
 
 ```bash
-MOMENTO_CACHE_NAME=your_cache
-
 curl \
-  https://api.cache.$MOMENTO_CELL_HOSTNAME/functions/$MOMENTO_CACHE_NAME/ping \
+  https://api.functions.$MOMENTO_CELL_HOSTNAME/function/ping \
   -H "authorization: $MOMENTO_API_KEY" \
   -d 'ping'
 ```
 
-Alternatively, you can use the CLI:
-
-```bash
-momento preview function invoke-function \
-  --cache-name "$MOMENTO_CACHE_NAME" \
-  --name ping
-  --data 'ping'
-```
+Tooling for uploading account functions is still being worked out and will be documented here
+when it lands.
 
 ### Going further
 
@@ -181,10 +159,64 @@ Using `wasm32-wasip2`, you have access to `std::time`. Most other `std` wasip2 i
 
 Other wasi interfaces are not defined and will result in a linking error when you upload your Function.
 
+### Dropped in Functions Next
+
+Functions Next does not carry over every host interface of the earlier crates. These are gone
+from `preview`, with no compatibility shims:
+
+* Topics (`momento-functions-topic`): there is no publish interface.
+* Spawn (`momento-functions-spawn`, `momento-functions-guest-spawn`): replaced by event
+  functions. Use `momento-functions-event` to trigger one and `momento-functions-guest-event`
+  to write one.
+* The earlier Web Function interface with a separate streaming interface, and the earlier
+  logging interface with topic and CloudWatch destinations. Web functions now receive a
+  responder, and log destinations are configured on the function in the control plane.
+* HTTP `invoke_with_timeout` (use `Request::with_request_timeout`) and SigV4 signing with
+  hard-coded keys (only IAM role federation remains), and AWS credentials from hard-coded keys.
+* The `momento-functions-host` and `momento-functions-wit` crates, which bound the earlier
+  combined world.
+
+`momento-functions` and `momento-functions-log` keep their names: the first is now a facade
+over the crates above, and the second re-exports `momento-functions-host-log`.
+
+### Momento database helpers
+
+`momento_functions_valkey::Database` wraps a Momento database (a Valkey database) with one
+method per legacy Momento cache API: scalars, dictionaries, sets, lists and sorted sets. Each
+method sends a single RESP command through the host's Valkey interface.
+
+Some legacy APIs can't be provided, because they need a pipeline, `MULTI`/`EXEC` or a script,
+none of which Functions can use, or because Valkey has no equivalent:
+
+| Not supported | Why |
+|---|---|
+| Collection TTLs (ttl, refresh-on-write) on dictionary, set, list and sorted set writes, and a TTL on increments | Needs a second `PEXPIRE` applied atomically |
+| `truncate...ToSize` on list pushes and concatenations | Needs a push and an `LTRIM` atomically |
+| List pops that return the list length, and `listErase` by index range | Needs a second command, or a script |
+| setIfNotEqual, setIfPresentAndNotEqual, setIfAbsentOrEqual | `SET` has no "not equal", and `NX`/`XX`/`IFEQ` can't be combined |
+| getWithHash, setIfHash | Valkey has no value hashing |
+| keysExist per key, setBatch with a TTL | Needs a call per key, or a pipeline |
+| sortedSetUnionStore | `ZUNIONSTORE` is not allowed by the host |
+| Topics and control plane operations | Not available to Functions |
+
+See [`valkey/README.md`](./valkey/README.md) for the full mapping of supported methods to
+commands, and for how TTLs and multi-key commands behave.
+
+### Keeping WIT in sync
+
+Each crate that binds a host interface carries its own copy of the WIT it uses, because a
+crates.io package can't read files outside its directory. [`wit-next/`](./wit-next/) is the
+source of truth: copy the host's `wit-next` over it, then run `./scripts/check-wit-sync.sh --fix`
+to refresh the per-crate copies. CI runs `./scripts/check-wit-sync.sh` to catch drift.
+
 ### Environment details
 
 You are running under a `wasmtime` host. Unless otherwise specified, the host you're running on is undefined.
 You are effectively running as a stateless web server.
+
+Each invocation gets a fresh instance. Your function can read `__FUNCTION_NAME` and
+`__INVOCATION_ID` from its environment, or use `WebEnvironment` / `EventEnvironment`. There is
+no `__CACHE_NAME`, because functions aren't attached to a cache.
 
 As the ecosystem matures, new limits may be created and execution location semantics may change.
 

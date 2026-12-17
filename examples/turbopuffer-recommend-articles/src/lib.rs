@@ -11,8 +11,7 @@ use std::{collections::HashMap, time::Duration};
 
 use momento_functions_bytes::encoding::{Extract, Json};
 use momento_functions_cache as cache;
-use momento_functions_guest_web::{WebEnvironment, WebError, WebResponse, WebResult, invoke};
-use momento_functions_host_log::{LogDestination, configure_logs};
+use momento_functions_guest_web::{WebError, WebResponse, WebResult, invoke};
 use momento_functions_http::{Request as HttpRequest, invoke as http_invoke};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -142,7 +141,7 @@ fn get_article_embeddings(
 }
 
 fn get_article_embeddings_from_cache(article_id: String) -> WebResult<Option<Vec<f32>>> {
-    match cache::get::<Vec<u8>>(article_id.clone())? {
+    match cache::get::<Vec<u8>>(cache_name(), article_id.clone())? {
         Some(hit) => {
             log::debug!("cache hit for key '{article_id}'");
             let embedding = hit
@@ -206,7 +205,7 @@ fn get_article_embeddings_from_turbopuffer(
         if let Some(vector) = &row.vector {
             let bytes: Vec<u8> = vector.iter().flat_map(|f| f.to_le_bytes()).collect();
             log::debug!("setting in cache for {} with ttl {:?}", row.id, ttl);
-            cache::set(row.id.clone(), bytes, *ttl)?;
+            cache::set(cache_name(), row.id.clone(), bytes, *ttl)?;
         }
         embeddings.push((row.id, row.vector.clone()));
     }
@@ -285,8 +284,7 @@ fn mean_vector(vectors: &[Vec<f32>]) -> Option<Vec<f32>> {
 }
 
 fn setup_logging() -> WebResult<()> {
-    let env = WebEnvironment::load();
-    configure_logs([LogDestination::topic(env.function_name()).into()])?;
+    momento_functions_host_log::init()?;
     Ok(())
 }
 
@@ -324,4 +322,9 @@ pub enum ComparisonOp {
     Gte,
     Glob,
     NotGlob,
+}
+
+/// Functions aren't attached to a cache, so the function is deployed with `CACHE_NAME` set.
+fn cache_name() -> String {
+    std::env::var("CACHE_NAME").unwrap_or_else(|_| "default-cache".to_string())
 }

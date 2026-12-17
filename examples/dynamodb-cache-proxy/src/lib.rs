@@ -20,7 +20,6 @@ use example_dynamodb_cache_core::{
 };
 use momento_functions_bytes::Data;
 use momento_functions_guest_web::{WebEnvironment, WebResponse, WebResult, invoke};
-use momento_functions_host_log::{LogDestination, configure_logs};
 use momento_functions_http::Authorization;
 
 const STRIPPED_HEADERS: &[&str] = &["x-momento-authorization", "x-uri", "host"];
@@ -28,7 +27,7 @@ const STRIPPED_HEADERS: &[&str] = &["x-momento-authorization", "x-uri", "host"];
 invoke!(dynamodb_cache_proxy);
 fn dynamodb_cache_proxy(body: Data) -> WebResult<WebResponse> {
     let env = WebEnvironment::load();
-    configure_logs([LogDestination::topic(env.function_name()).into()])?;
+    momento_functions_host_log::init()?;
 
     let (action, dynamodb_url) = match (
         require_header("X-Amz-Target", env.headers()),

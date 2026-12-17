@@ -1,5 +1,5 @@
 [package]
-name = "example-spawn-function-json"
+name = "example-event-function-json"
 version = "0.0.0"
 edition.workspace = true
 publish = false
@@ -9,6 +9,6 @@ crate-type = ["cdylib"]
 
 [dependencies]
 momento-functions-bytes       = { workspace = true }
-momento-functions-guest-spawn = { workspace = true }
+momento-functions-guest-event = { workspace = true }
 
 serde                         = { workspace = true }

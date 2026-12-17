@@ -16,7 +16,6 @@ use momento_functions_bytes::{
 };
 use momento_functions_cache as cache;
 use momento_functions_guest_web::{WebEnvironment, WebError, WebResponse, WebResult, invoke};
-use momento_functions_host_log::{LogDestination, configure_logs};
 use momento_functions_http::{Request as HttpRequest, invoke as http_invoke};
 use serde::{Deserialize, Serialize};
 
@@ -24,8 +23,7 @@ invoke!(accelerate_get_item);
 fn accelerate_get_item(body: Data) -> WebResult<WebResponse> {
     setup_logging()?;
 
-    let env = WebEnvironment::load();
-    let mut headers = env.headers().clone();
+    let mut headers = WebEnvironment::load().headers().clone();
     headers.retain(|name, _| !name.eq_ignore_ascii_case("x-momento-authorization"));
     let headers = &headers;
     let body_bytes = body.into_bytes();
@@ -73,7 +71,9 @@ fn handle_get_item(
     log::info!("GetItem {request:?}");
     let cache_key: String = serde_json::to_string(&request)?;
 
-    if let Some(Json(hit)) = cache::get::<Json<CachedResponse>>(cache_key.as_bytes().to_vec())? {
+    if let Some(Json(hit)) =
+        cache::get::<Json<CachedResponse>>(cache_name(), cache_key.as_bytes().to_vec())?
+    {
         log::info!("Cache hit for {cache_key}");
         return Ok(hit);
     }
@@ -81,6 +81,7 @@ fn handle_get_item(
     log::info!("Cache miss for {cache_key} -> {proxy_uri}");
     let response = forward(proxy_uri, headers, body)?;
     cache::set(
+        cache_name(),
         cache_key.as_bytes().to_vec(),
         Json(&response),
         Duration::from_secs(60),
@@ -126,7 +127,11 @@ fn require_header(header: &str, headers: &HashMap<String, String>) -> WebResult<
 }
 
 fn setup_logging() -> WebResult<()> {
-    let env = WebEnvironment::load();
-    configure_logs([LogDestination::topic(env.function_name()).into()])?;
+    momento_functions_host_log::init()?;
     Ok(())
+}
+
+/// Functions aren't attached to a cache, so the function is deployed with `CACHE_NAME` set.
+fn cache_name() -> String {
+    std::env::var("CACHE_NAME").unwrap_or_else(|_| "default-cache".to_string())
 }

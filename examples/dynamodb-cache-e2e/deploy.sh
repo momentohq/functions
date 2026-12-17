@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 # Builds both Functions and deploys them to the dev cell.
+#
+# The Functions are built against Functions Next, which are account functions and aren't
+# attached to a cache, so they read the cache they use from CACHE_NAME. This script still
+# uses the legacy `put-function` path, which attaches a function to a cache; it will move to
+# the account-function upload tooling when that is available.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -19,10 +24,11 @@ momento preview function put-function \
   --api-key "$MOMENTO_API_KEY" --endpoint "$MOMENTO_ENDPOINT" --cache-name "$MOMENTO_CACHE" \
   --name "$PROXY_FUNCTION" \
   --wasm-file "$target_dir"/wasm32-wasip2/release/example_dynamodb_cache_proxy.wasm \
-  -E "KEY_ATTRIBUTES=$key_attributes"
+  -E "KEY_ATTRIBUTES=$key_attributes" -E "CACHE_NAME=$MOMENTO_CACHE"
 
 momento preview function put-function \
   --api-key "$MOMENTO_API_KEY" --endpoint "$MOMENTO_ENDPOINT" --cache-name "$MOMENTO_CACHE" \
   --name "$FEDERATED_FUNCTION" \
   --wasm-file "$target_dir"/wasm32-wasip2/release/example_dynamodb_cache_federated.wasm \
-  -E "KEY_ATTRIBUTES=$key_attributes" -E "ROLE_ARN=$role_arn" -E "DYNAMODB_REGION=$AWS_REGION"
+  -E "KEY_ATTRIBUTES=$key_attributes" -E "CACHE_NAME=$MOMENTO_CACHE" \
+  -E "ROLE_ARN=$role_arn" -E "DYNAMODB_REGION=$AWS_REGION"

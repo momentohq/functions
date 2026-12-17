@@ -5,6 +5,7 @@
 
 mod bad_request;
 mod cache_key;
+mod cache_name;
 mod cached_response;
 mod dispatch;
 mod dynamodb_endpoint;

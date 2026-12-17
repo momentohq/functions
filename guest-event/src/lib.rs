@@ -9,15 +9,15 @@
 //! to describe the ABI.
 
 mod event;
-mod event_failure;
+mod event_error;
 mod event_handler;
-mod into_event_result;
+mod event_success;
 
 /// Internal module for WIT bindings.
 #[doc(hidden)]
 pub mod wit;
 
 pub use event::Event;
-pub use event_failure::EventFailure;
+pub use event_error::EventError;
 pub use event_handler::event_template;
-pub use into_event_result::IntoEventResult;
+pub use event_success::EventSuccess;

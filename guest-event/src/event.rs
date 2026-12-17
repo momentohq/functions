@@ -1,19 +1,20 @@
 use momento_functions_bytes::{Data, encoding::Extract};
 
-use crate::{EventFailure, wit::momento::event_function::types};
+use crate::{EventError, wit::momento::event_function::types};
 
 /// The event that triggered an event function: its payload, plus how it is being
 /// delivered.
 ///
 /// ```rust
 /// use momento_functions_bytes::Data;
-/// use momento_functions_guest_event::{Event, event};
+/// use momento_functions_guest_event::{Event, EventError, EventSuccess, event};
 ///
 /// event!(triggered);
-/// fn triggered(event: Event<Data>) {
+/// fn triggered(event: Event<Data>) -> Result<EventSuccess, EventError> {
 ///     if 1 < event.attempt() {
 ///         // This event has been delivered before.
 ///     }
+///     Ok(EventSuccess::Ok)
 /// }
 /// ```
 ///
@@ -53,10 +54,8 @@ impl<TPayload> Event<TPayload> {
 }
 
 impl Event<Data> {
-    pub(crate) fn extract_payload<TPayload: Extract>(
-        self,
-    ) -> Result<Event<TPayload>, EventFailure> {
-        let payload = TPayload::extract(self.payload).map_err(|error| EventFailure::Failed {
+    pub(crate) fn extract_payload<TPayload: Extract>(self) -> Result<Event<TPayload>, EventError> {
+        let payload = TPayload::extract(self.payload).map_err(|error| EventError::Failed {
             note: Some(format!("Failed to extract event payload: {error}")),
         })?;
         Ok(Event {

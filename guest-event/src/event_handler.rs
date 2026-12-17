@@ -1,41 +1,38 @@
 use momento_functions_bytes::{Data, encoding::Extract};
 
-use crate::{Event, IntoEventResult, wit::momento::event_function::types};
+use crate::{Event, EventError, EventSuccess, wit::momento::event_function::types};
 
 /// Create a handler for a Momento Event Function.
 ///
 /// Your handler receives an [`Event`], whose payload may be any type for which
-/// [`Extract`] is implemented.
-///
-/// It may return
-/// - `()`: the event was handled.
-/// - `Result<(), E>` for any displayable `E`: an error fails the event without a retry.
-/// - `Result<(), EventFailure>`: lets you ask for the event to be delivered again.
-/// - `Result<Option<String>, EventFailure>`: also lets you attach a note to a success.
+/// [`Extract`] is implemented, and returns `Result<EventSuccess, EventError>`.
 ///
 /// If the payload cannot be extracted into your input type, the event fails without a retry.
 ///
 /// **Raw bytes:**
 /// ```rust
 /// use momento_functions_bytes::Data;
-/// use momento_functions_guest_event::{Event, event};
+/// use momento_functions_guest_event::{Event, EventError, EventSuccess, event};
 ///
 /// event!(triggered);
-/// fn triggered(_event: Event<Data>) {}
+/// fn triggered(_event: Event<Data>) -> Result<EventSuccess, EventError> {
+///     Ok(EventSuccess::Ok)
+/// }
 /// ```
 ///
-/// **Typed JSON with result:**
+/// **Typed JSON, failing on an error:**
 /// ```rust
 /// use momento_functions_bytes::encoding::Json;
-/// use momento_functions_guest_event::{Event, event};
+/// use momento_functions_guest_event::{Event, EventError, EventSuccess, event};
 ///
 /// #[derive(serde::Deserialize)]
-/// struct Request { name: String }
+/// struct Request { count: String }
 ///
 /// event!(triggered);
-/// fn triggered(event: Event<Json<Request>>) -> Result<(), String> {
-///     let Json(_request) = event.into_payload();
-///     Ok(())
+/// fn triggered(event: Event<Json<Request>>) -> Result<EventSuccess, EventError> {
+///     let Json(request) = event.into_payload();
+///     let count: u32 = request.count.parse()?;
+///     Ok(EventSuccess::OkNote(format!("counted to {count}")))
 /// }
 /// ```
 ///
@@ -44,17 +41,17 @@ use crate::{Event, IntoEventResult, wit::momento::event_function::types};
 /// use std::time::Duration;
 ///
 /// use momento_functions_bytes::Data;
-/// use momento_functions_guest_event::{Event, EventFailure, event};
+/// use momento_functions_guest_event::{Event, EventError, EventSuccess, event};
 ///
 /// event!(triggered);
-/// fn triggered(event: Event<Data>) -> Result<(), EventFailure> {
+/// fn triggered(event: Event<Data>) -> Result<EventSuccess, EventError> {
 ///     if event.attempt() < 3 {
-///         return Err(EventFailure::Retry {
+///         return Err(EventError::Retry {
 ///             note: Some("not ready yet".to_string()),
 ///             delay: Some(Duration::from_secs(1)),
 ///         });
 ///     }
-///     Ok(())
+///     Ok(EventSuccess::Ok)
 /// }
 /// ```
 #[macro_export]
@@ -79,14 +76,10 @@ macro_rules! event {
 
 /// Internal helper for the [`event!`] macro.
 #[doc(hidden)]
-pub fn event_template<TPayload, TResult>(
+pub fn event_template<TPayload: Extract>(
     event: types::Event,
-    handler: fn(Event<TPayload>) -> TResult,
-) -> Result<Option<String>, types::EventError>
-where
-    TPayload: Extract,
-    TResult: IntoEventResult,
-{
+    handler: fn(Event<TPayload>) -> Result<EventSuccess, EventError>,
+) -> Result<Option<String>, types::EventError> {
     let event = Event::<Data>::from(event).extract_payload()?;
-    Ok(handler(event).into_event_result()?)
+    Ok(handler(event)?.into())
 }

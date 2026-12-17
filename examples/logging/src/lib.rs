@@ -16,8 +16,6 @@ struct Response {
 
 invoke!(greet);
 fn greet(Json(request): Json<Request>) -> Json<Response> {
-    momento_functions_host_log::init();
-
     log::info!("Received request: {request:?}");
 
     Json(Response {

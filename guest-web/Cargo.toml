@@ -18,8 +18,14 @@ crate-type = ["cdylib"]
 name = "greet"
 crate-type = ["cdylib"]
 
+[features]
+default = ["log"]
+# Sends the `log` macros to the function's configured log destinations.
+log = ["dep:momento-functions-host-log"]
+
 [dependencies]
-momento-functions-bytes = { workspace = true }
+momento-functions-bytes    = { workspace = true }
+momento-functions-host-log = { workspace = true, optional = true }
 
 serde                   = { workspace = true }
 serde_json              = { workspace = true }

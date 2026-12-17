@@ -21,20 +21,12 @@ struct Response {
 
 invoke!(greet);
 fn greet(request: WebRequest<Json<Request>>) -> Json<Response> {
-    momento_functions_host_log::init();
-
     log::trace!("Handling invocation {}", request.invocation_id());
     log::debug!("Called with {} {}", request.method(), request.path());
     let Json(request) = request.into_body();
     log::info!("Received request: {request:?}");
     log::warn!("Logging a warning message");
     log::error!("Logging an error message");
-
-    // Skip work that only feeds a log line nobody will receive.
-    if log::log_enabled!(log::Level::Debug) {
-        let letters = request.name.chars().filter(|c| c.is_alphabetic()).count();
-        log::debug!("The name has {letters} letters");
-    }
 
     Json(Response {
         message: format!("Hello, {}!", request.name),

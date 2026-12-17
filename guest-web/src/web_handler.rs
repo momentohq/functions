@@ -119,6 +119,8 @@ where
     TResponse: IntoWebResponse,
 {
     fn handle(self, request: types::Request, responder: response::Responder) {
+        #[cfg(feature = "log")]
+        momento_functions_host_log::init();
         let response = match TRequest::from_web_request(request.into()) {
             Ok(request) => self(request).response(),
             Err(rejection) => rejection,
@@ -135,6 +137,8 @@ where
     TOutcome: StreamingOutcome,
 {
     fn handle(self, request: types::Request, responder: response::Responder) {
+        #[cfg(feature = "log")]
+        momento_functions_host_log::init();
         let responder = Responder::from(responder);
         let unanswered = responder.share();
         let failure = match TRequest::from_web_request(request.into()) {

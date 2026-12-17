@@ -158,7 +158,6 @@ dependencies = [
  "log",
  "momento-functions-bytes",
  "momento-functions-guest-web",
- "momento-functions-host-log",
  "serde",
 ]
 
@@ -169,7 +168,6 @@ dependencies = [
  "log",
  "momento-functions-bytes",
  "momento-functions-guest-web",
- "momento-functions-host-log",
  "serde",
 ]
 
@@ -375,6 +373,7 @@ name = "momento-functions-guest-event"
 version = "0.27.1"
 dependencies = [
  "momento-functions-bytes",
+ "momento-functions-host-log",
  "serde",
  "serde_json",
  "wit-bindgen",
@@ -385,6 +384,7 @@ name = "momento-functions-guest-web"
 version = "0.27.1"
 dependencies = [
  "momento-functions-bytes",
+ "momento-functions-host-log",
  "serde",
  "serde_json",
  "thiserror",
@@ -408,7 +408,6 @@ name = "momento-functions-host-log"
 version = "0.27.1"
 dependencies = [
  "log",
- "time",
  "wit-bindgen",
 ]
 

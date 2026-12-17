@@ -1,7 +1,6 @@
 use std::fmt::Write as FmtWrite;
 
 use log::Log;
-use time::format_description::well_known::Rfc3339;
 
 use crate::wit::momento::log::logging;
 
@@ -11,6 +10,10 @@ use crate::wit::momento::log::logging;
 /// Messages more verbose than any of those destinations accepts are skipped before
 /// they are formatted, so leaving detailed logging in your function costs little
 /// when it is turned off.
+///
+/// Web and event functions built with `momento-functions-guest-web` or
+/// `momento-functions-guest-event` call this for you. Call it yourself only if you
+/// turned off their `log` feature.
 ///
 /// Calling this more than once is harmless.
 pub fn init() {
@@ -38,9 +41,8 @@ impl Log for HostLog {
         if !self.enabled(record.metadata()) {
             return;
         }
+        // The host timestamps every line itself.
         let mut buffer = String::with_capacity(128);
-        let utc_now = time::OffsetDateTime::now_utc();
-        let timestamp = utc_now.format(&Rfc3339).unwrap_or("<unknown>".to_string());
         let record_level = record.level();
         let level = record_level.as_str();
         let module = record.module_path().unwrap_or("<unknown>");
@@ -48,10 +50,7 @@ impl Log for HostLog {
         let line = record.line().unwrap_or(0);
         let log_message = record.args();
 
-        let _ = write!(
-            &mut buffer,
-            "{level} {timestamp} {module} {file}:{line} {log_message}"
-        );
+        let _ = write!(&mut buffer, "{level} {module} {file}:{line} {log_message}");
 
         logging::log(
             match record_level {

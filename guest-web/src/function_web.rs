@@ -66,15 +66,15 @@ use momento_functions_bytes::{Data, encoding::Extract};
 macro_rules! invoke {
     ($post_handler: ident) => {
         struct WebFunction;
-        momento_functions_guest_web::wit::export_web_function!(WebFunction);
+        $crate::wit::export_web_function!(WebFunction with_types_in $crate::wit);
 
         #[automatically_derived]
-        impl momento_functions_guest_web::wit::exports::momento::web_function::handler::Guest for WebFunction {
+        impl $crate::wit::exports::momento::web_function::handler::Guest for WebFunction {
             fn handle(
-                request: momento_functions_guest_web::wit::momento::web_function::types::Request,
-                responder: momento_functions_guest_web::wit::momento::web_function::response::Responder,
+                request: $crate::wit::momento::web_function::types::Request,
+                responder: $crate::wit::momento::web_function::response::Responder,
             ) {
-                momento_functions_guest_web::invoke_template(request, responder, $post_handler)
+                $crate::invoke_template(request, responder, $post_handler)
             }
         }
     };
@@ -114,15 +114,15 @@ macro_rules! invoke {
 macro_rules! web_handler {
     ($handler: ident) => {
         struct WebFunction;
-        momento_functions_guest_web::wit::export_web_function!(WebFunction);
+        $crate::wit::export_web_function!(WebFunction with_types_in $crate::wit);
 
         #[automatically_derived]
-        impl momento_functions_guest_web::wit::exports::momento::web_function::handler::Guest for WebFunction {
+        impl $crate::wit::exports::momento::web_function::handler::Guest for WebFunction {
             fn handle(
-                request: momento_functions_guest_web::wit::momento::web_function::types::Request,
-                responder: momento_functions_guest_web::wit::momento::web_function::response::Responder,
+                request: $crate::wit::momento::web_function::types::Request,
+                responder: $crate::wit::momento::web_function::response::Responder,
             ) {
-                momento_functions_guest_web::web_handler_template(request, responder, $handler)
+                $crate::web_handler_template(request, responder, $handler)
             }
         }
     };

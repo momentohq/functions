@@ -1,0 +1,12 @@
+[package]
+name = "example-facade-event"
+version = "0.0.0"
+edition.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# Only the facade: the handler macros must resolve without the individual crates.
+momento-functions = { workspace = true }

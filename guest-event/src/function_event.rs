@@ -126,19 +126,19 @@ impl IntoEventResult for Result<Option<String>, EventError> {
 macro_rules! event_handler {
     ($handler: ident) => {
         struct EventFunction;
-        momento_functions_guest_event::wit::export_event_function!(EventFunction);
+        $crate::wit::export_event_function!(EventFunction with_types_in $crate::wit);
 
         #[automatically_derived]
-        impl momento_functions_guest_event::wit::exports::momento::event_function::handler::Guest
+        impl $crate::wit::exports::momento::event_function::handler::Guest
             for EventFunction
         {
             fn handle(
-                event: momento_functions_guest_event::wit::momento::event_function::types::Event,
+                event: $crate::wit::momento::event_function::types::Event,
             ) -> Result<
                 Option<String>,
-                momento_functions_guest_event::wit::momento::event_function::types::EventError,
+                $crate::wit::momento::event_function::types::EventError,
             > {
-                momento_functions_guest_event::handle_template(event, $handler)
+                $crate::handle_template(event, $handler)
             }
         }
     };

@@ -197,6 +197,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "example-facade-event"
+version = "0.0.0"
+dependencies = [
+ "momento-functions",
+]
+
+[[package]]
+name = "example-facade-invoke"
+version = "0.0.0"
+dependencies = [
+ "momento-functions",
+]
+
+[[package]]
+name = "example-facade-web-handler"
+version = "0.0.0"
+dependencies = [
+ "momento-functions",
+]
+
+[[package]]
 name = "example-fine-foods-embeddings"
 version = "0.0.0"
 dependencies = [

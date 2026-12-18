@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use momento_functions_cache::{self as cache, ConditionalSetResult, SetIfCondition};
+use momento_functions_serverless_cache::{self as cache, ConditionalSetResult, SetIfCondition};
 use momento_functions_guest_web::WebResult;
 use serde_json::Value;
 

@@ -5,7 +5,7 @@ edition.workspace = true
 publish = false
 
 [dependencies]
-momento-functions-cache     = { workspace = true }
+momento-functions-serverless-cache     = { workspace = true }
 momento-functions-guest-web = { workspace = true }
 momento-functions-http      = { workspace = true }
 

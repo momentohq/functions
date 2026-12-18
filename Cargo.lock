@@ -195,6 +195,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "example-serverless-cache-scalar"
+version = "0.0.0"
+dependencies = [
+ "momento-functions-bytes",
+ "momento-functions-guest-web",
+ "momento-functions-serverless-cache",
+]
+
+[[package]]
 name = "example-sse-proxy"
 version = "0.0.0"
 dependencies = [
@@ -479,6 +488,30 @@ dependencies = [
  "momento-functions-host",
  "thiserror",
  "time",
+]
+
+[[package]]
+name = "momento-functions-serverless-cache"
+version = "0.27.1"
+dependencies = [
+ "momento-functions-bytes",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "wit-bindgen",
+]
+
+[[package]]
+name = "momento-functions-serverless-cache-list"
+version = "0.27.1"
+dependencies = [
+ "momento-functions-bytes",
+ "momento-functions-collections-common",
+ "momento-functions-serverless-cache",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "wit-bindgen",
 ]
 
 [[package]]

@@ -14,6 +14,7 @@ mod headers;
 mod invalidation;
 mod item_ref;
 mod key_attributes;
+mod require_env;
 mod tombstone;
 mod write_action;
 
@@ -25,6 +26,7 @@ pub use dynamodb_endpoint::is_dynamodb_url;
 pub use forward::forward;
 pub use headers::{require_header, without_headers};
 pub use key_attributes::KeyAttributes;
+pub use require_env::require_env;
 
 // Shared between this crate's modules only.
 use get_item::cacheable_get_item;

@@ -1,0 +1,100 @@
+package momento:http@2.0.0;
+
+interface http {
+    use momento:bytes/bytes@2.0.0.{buffer, data, fields, stream-error};
+
+    variant method { get, head, post, put, delete, patch, options, connect, trace, other(string) }
+
+    record header {
+        name: string,
+        value: string,
+    }
+
+    record request {
+        url: string,
+        method: method,
+        headers: list<header>,
+        // A data::buffer body streams to the server as it arrives.
+        body: data,
+        authorization: authorization,
+        // Total time for the request. None uses the host default.
+        timeout-milliseconds: option<u64>,
+    }
+
+    /// A response returned from the server.
+    record response {
+        status: u16,
+        // Names are matched case-insensitively.
+        headers: fields,
+        body: buffer,
+    }
+
+    record invalid-url {
+        url: string,
+        error: string,
+    }
+
+    record invalid-header-name {
+        header: string,
+        error: string,
+    }
+
+    record invalid-header-value {
+        value: string,
+        error: string,
+    }
+
+    /// An error while trying to make an http call.
+    variant error {
+        /// An internal error occurred within Momento.
+        internal-error,
+        /// The request failed for a reason not covered by another case.
+        request-failed(string),
+        /// The destination resolved to an address outside the function's allowed CIDRs.
+        destination-not-allowed(string),
+        /// The provided URL was not valid.
+        invalid-url(invalid-url),
+        /// A provided header name was not valid.
+        invalid-header-name(invalid-header-name),
+        /// A provided header value was not valid.
+        invalid-header-value(invalid-header-value),
+        /// A data::buffer request body failed while it was being sent.
+        body(stream-error),
+        /// Momento couldn't federate into the request's IAM role.
+        unauthorized(string),
+        /// The request did not complete within the allotted time.
+        timeout(string),
+        /// The connection to the server was not established within the allotted time.
+        connect-timeout(string),
+        /// Failed to establish a connection to the server (DNS resolution or TCP connect failed).
+        connection-failed(string),
+        /// The connection was established but dropped mid-request (e.g. connection reset by peer, broken pipe, unexpected EOF).
+        connection-interrupted(string),
+        /// The TLS handshake or certificate validation failed.
+        tls-error(string),
+        /// The redirect limit was exceeded.
+        too-many-redirects(string),
+        /// A response was received but its body could not be decoded.
+        malformed-response(string),
+    }
+
+    variant authorization {
+        /// No special authorization behavior. You can still set an authorization header if you want.
+        none,
+        /// Sigv4-sign the request with an IAM role Momento federates into.
+        federated(iam-role),
+    }
+
+    record iam-role {
+        role-arn: string,
+        // The AWS service name the request is signed for, e.g. "s3".
+        service: string,
+    }
+
+    /// Send a web request
+    invoke: func(request: request) -> result<response, error>;
+}
+
+world imports {
+    import http;
+}

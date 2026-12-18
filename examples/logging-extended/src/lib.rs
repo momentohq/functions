@@ -1,51 +1,35 @@
-//! Demonstrates more advanced log configuration: one system-only topic, one
-//! function-log topic filtered at DEBUG, and a CloudWatch log group. Assumes
-//! an IAM role has already been configured — reach out to
-//! `support@momentohq.com` for assistance with IAM role setup.
+//! Logs at every level, and reports which of those levels the function's log
+//! destinations accept.
+//!
+//! The destinations and their levels are set when you deploy the function. Deploy
+//! it with a destination at DEBUG and the TRACE line is skipped; deploy it with no
+//! destination and nothing is logged at all.
 
 use momento_functions_bytes::encoding::Json;
-use momento_functions_guest_web::{WebEnvironment, WebResult, invoke};
-use momento_functions_host_log::{LogConfiguration, LogDestination, configure_logs};
+use momento_functions_guest_web::{WebRequest, invoke};
 
 #[derive(serde::Deserialize, Debug)]
 struct Request {
-    iam_role_arn: String,
-    log_group_name: String,
     name: String,
 }
 
 #[derive(serde::Serialize)]
 struct Response {
     message: String,
+    most_verbose_level_logged: String,
 }
 
 invoke!(greet);
-fn greet(Json(request): Json<Request>) -> WebResult<Json<Response>> {
-    let env = WebEnvironment::load();
-    configure_logs([
-        // Dedicated topic that only receives system logs.
-        LogConfiguration::new(LogDestination::topic(format!(
-            "{}-system-logs",
-            env.function_name()
-        )))
-        .with_log_level(log::LevelFilter::Off)
-        .with_system_log_level(log::LevelFilter::Debug),
-        // Standard topic for DEBUG+ application logs and ERROR+ system logs.
-        LogConfiguration::new(LogDestination::topic(env.function_name()))
-            .with_log_level(log::LevelFilter::Debug)
-            .with_system_log_level(log::LevelFilter::Error),
-        // CloudWatch destination at the default INFO level for both streams.
-        LogConfiguration::new(LogDestination::cloudwatch(
-            request.iam_role_arn.clone(),
-            request.log_group_name.clone(),
-        )),
-    ])?;
-
-    log::debug!("Logging a debug message");
+fn greet(request: WebRequest<Json<Request>>) -> Json<Response> {
+    log::trace!("Handling invocation {}", request.invocation_id());
+    log::debug!("Called with {} {}", request.method(), request.path());
+    let Json(request) = request.into_body();
     log::info!("Received request: {request:?}");
+    log::warn!("Logging a warning message");
     log::error!("Logging an error message");
 
-    Ok(Json(Response {
+    Json(Response {
         message: format!("Hello, {}!", request.name),
-    }))
+        most_verbose_level_logged: log::max_level().to_string(),
+    })
 }

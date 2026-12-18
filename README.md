@@ -53,7 +53,7 @@ momento-functions-guest-web = { version = "0" }
 ```
 
 For an Event function, swap `guest-web` for `guest-event`. Other capabilities
-live in their own focused crates — add them as you go: `momento-functions-cache`,
+live in their own focused crates — add them as you go: `momento-functions-serverless-cache`,
 `momento-functions-http`, `momento-functions-token`, `momento-functions-topic`,
 `momento-functions-valkey`, `momento-functions-aws-s3`,
 `momento-functions-aws-secrets-manager`, `momento-functions-aws-auth`,

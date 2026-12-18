@@ -6,14 +6,18 @@
 //! ```json
 //! { "token": "my super secret JWT for my service" }
 //! ```
+//!
+//! Env:
+//! - `ROLE_ARN`: the IAM role Momento federates into to read the secret.
+//! - `AWS_REGION`: the secret's region, e.g. `us-west-2`.
 
 use std::time::Duration;
 
-use momento_functions_aws_auth::{Authorization, IamRole, provider};
-use momento_functions_aws_secrets_manager::{GetSecretValueRequest, SecretsManagerClient};
+use momento_functions_aws_secrets_manager::{
+    CredentialsProvider, GetSecretValueRequest, RetryPolicy, SecretsManagerClient,
+};
 use momento_functions_bytes::encoding::Json;
-use momento_functions_guest_web::{WebResponse, WebResult, invoke};
-use momento_functions_host_log::{LogConfiguration, LogDestination, configure_logs};
+use momento_functions_guest_web::{WebError, WebResponse, WebResult, invoke};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Deserialize)]
@@ -33,20 +37,9 @@ struct MySecret {
 
 invoke!(secrets_manager_get);
 fn secrets_manager_get(Json(request): Json<Request>) -> WebResult<WebResponse> {
-    configure_logs([
-        LogConfiguration::new(LogDestination::topic("secrets-manager-get"))
-            .with_log_level(log::LevelFilter::Debug),
-    ])?;
-
-    // Provide the IAM role ARN that Momento will federate into to read the secret.
-    let credentials = provider(
-        &Authorization::Federated(IamRole {
-            role_arn: "<name of your role ARN>".to_string(),
-        }),
-        "us-west-2",
-    )?;
-
-    let client = SecretsManagerClient::new(&credentials);
+    let credentials =
+        CredentialsProvider::new(&require_env("ROLE_ARN")?, &require_env("AWS_REGION")?)?;
+    let client = SecretsManagerClient::new(&credentials, RetryPolicy::Standard)?;
 
     // How long the in-context secret cache may be reused before refetching.
     let allowed_staleness = Duration::from_secs(5 * 60);
@@ -86,4 +79,8 @@ fn secrets_manager_get(Json(request): Json<Request>) -> WebResult<WebResponse> {
                 secret.token.len()
             ),
         }))?)
+}
+
+fn require_env(name: &str) -> WebResult<String> {
+    std::env::var(name).map_err(|_| WebError::message(format!("Missing {name} env var")))
 }

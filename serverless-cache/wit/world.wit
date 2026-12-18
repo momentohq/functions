@@ -1,0 +1,5 @@
+package momento:functions-cache;
+
+world imports {
+    import momento:serverless-cache/cache-scalar@1.0.0;
+}

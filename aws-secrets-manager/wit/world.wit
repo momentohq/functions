@@ -1,0 +1,5 @@
+package momento:functions-aws-secrets-manager;
+
+world imports {
+    import momento:aws-secrets/aws-secrets@2.0.0;
+}

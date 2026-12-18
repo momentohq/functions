@@ -1,6 +1,6 @@
-use crate::types::{Item, Key};
 use crate::wit::momento::aws_ddb::aws_ddb::{self as aws_ddb};
-use momento_functions_aws_auth::CredentialsProvider;
+use crate::{DdbError, DynamoDBError, GetItemError, Item, Key};
+use momento_functions_aws_auth::{CredentialsProvider, RetryPolicy, RetryPolicyError};
 use momento_functions_bytes::Data;
 
 /// DynamoDB client for host interfaces.
@@ -13,61 +13,28 @@ pub struct DynamoDBClient {
     client: aws_ddb::Client,
 }
 
-/// An error returned from a DynamoDB call.
-#[derive(Debug, thiserror::Error)]
-pub enum DynamoDBError {
-    /// When calling DynamoDB, Items are serialized/deserialized to/from JSON.
-    /// This error indicates that a failure occurred when doing so.
-    #[error("Failed to serialize/deserialize host json: {cause}")]
-    Json {
-        /// The underlying (de)serialization error.
-        #[from]
-        cause: serde_json::error::Error,
-    },
-    /// An error from the DynamoDB host interface.
-    #[error(transparent)]
-    Dynamo(#[from] aws_ddb::DdbError),
-}
-
-/// An error occurred while using the extracting get_item wrapper.
-#[derive(Debug, thiserror::Error)]
-pub enum GetItemError<E> {
-    /// An error occurred when calling the provided TryFrom implementation.
-    TryFrom {
-        /// The underlying error.
-        cause: E,
-    },
-    /// An error occurred when calling DynamoDB.
-    Dynamo {
-        /// The underlying error.
-        #[from]
-        cause: DynamoDBError,
-    },
-}
-
 impl DynamoDBClient {
     /// Create a new DynamoDB client.
     ///
+    /// Fails if a [`RetryPolicy::Custom`] is out of range.
+    ///
     /// ```rust,no_run
-    /// use momento_functions_aws_auth::{Authorization, IamRole, provider};
+    /// use momento_functions_aws_auth::{CredentialsProvider, RetryPolicy};
     /// use momento_functions_aws_ddb::DynamoDBClient;
     ///
-    /// let credentials = match provider(
-    ///     &Authorization::Federated(IamRole { role_arn: "arn:aws:iam::123456789012:role/my-role".to_string() }),
-    ///     "us-east-1",
-    /// ) {
-    ///     Ok(credentials) => credentials,
-    ///     Err(e) => {
-    ///         eprintln!("failed to build credentials: {e}");
-    ///         return;
-    ///     }
-    /// };
-    /// let client = DynamoDBClient::new(&credentials);
+    /// # fn client() -> Result<DynamoDBClient, Box<dyn std::error::Error>> {
+    /// let credentials = CredentialsProvider::new("arn:aws:iam::123456789012:role/my-role", "us-east-1")?;
+    /// let client = DynamoDBClient::new(&credentials, RetryPolicy::Standard)?;
+    /// # Ok(client)
+    /// # }
     /// ```
-    pub fn new(credentials: &CredentialsProvider) -> Self {
-        Self {
-            client: aws_ddb::Client::new(credentials),
-        }
+    pub fn new(
+        credentials: &CredentialsProvider,
+        retry: RetryPolicy,
+    ) -> Result<Self, RetryPolicyError> {
+        Ok(Self {
+            client: aws_ddb::Client::new(credentials, retry).map_err(RetryPolicyError::from)?,
+        })
     }
 
     /// Get an item from a DynamoDB table.
@@ -99,17 +66,17 @@ impl DynamoDBClient {
     ///     }
     /// }
     /// ```
-    pub fn get_item<V, E>(
+    pub fn get_item<TValue, TError>(
         &self,
         table_name: impl Into<String>,
         key: impl Into<Key>,
-    ) -> Result<Option<V>, GetItemError<E>>
+    ) -> Result<Option<TValue>, GetItemError<TError>>
     where
-        V: TryFrom<Item, Error = E>,
+        TValue: TryFrom<Item, Error = TError>,
     {
         match self.get_item_raw(table_name, key)? {
             Some(item) => Ok(Some(
-                V::try_from(item).map_err(|e| GetItemError::TryFrom { cause: e })?,
+                TValue::try_from(item).map_err(|e| GetItemError::TryFrom { cause: e })?,
             )),
             None => Ok(None),
         }
@@ -134,22 +101,23 @@ impl DynamoDBClient {
     ) -> Result<Option<Item>, DynamoDBError> {
         let key: Key = key.into();
 
-        let output = self.client.get_item(&aws_ddb::GetItemRequest {
-            table_name: table_name.into(),
-            key: key.into(),
-            consistent_read: false,
-            return_consumed_capacity: aws_ddb::ReturnConsumedCapacity::None,
-            projection_expression: None,
-            expression_attribute_names: None,
-        })?;
+        let output = self
+            .client
+            .get_item(&aws_ddb::GetItemRequest {
+                table_name: table_name.into(),
+                key: key.into(),
+                consistent_read: false,
+                return_consumed_capacity: aws_ddb::ReturnConsumedCapacity::None,
+                projection_expression: None,
+                expression_attribute_names: None,
+            })
+            .map_err(DdbError::from)?;
 
         match output.item {
-            Some(item) => match item {
-                aws_ddb::Item::Json(data) => {
-                    let bytes = Data::from(data).into_bytes();
-                    Ok(serde_json::from_slice(&bytes)?)
-                }
-            },
+            Some(item) => {
+                let bytes = Data::from(item).into_bytes().map_err(DynamoDBError::Body)?;
+                Ok(Some(serde_json::from_slice(&bytes)?))
+            }
             None => Ok(None),
         }
     }
@@ -202,13 +170,15 @@ impl DynamoDBClient {
     ) -> Result<(), DynamoDBError> {
         let item: Item = item.into();
 
-        let _output = self.client.put_item(aws_ddb::PutItemRequest {
-            table_name: table_name.into(),
-            item: aws_ddb::Item::Json(Data::from(serde_json::to_vec(&item)?).into()),
-            condition: None,
-            return_values: aws_ddb::ReturnValues::None,
-            return_consumed_capacity: aws_ddb::ReturnConsumedCapacity::None,
-        })?;
+        self.client
+            .put_item(aws_ddb::PutItemRequest {
+                table_name: table_name.into(),
+                item: aws_ddb::Item::Json(Data::from(serde_json::to_vec(&item)?).into()),
+                condition: None,
+                return_values: aws_ddb::ReturnValues::None,
+                return_consumed_capacity: aws_ddb::ReturnConsumedCapacity::None,
+            })
+            .map_err(DdbError::from)?;
 
         Ok(())
     }

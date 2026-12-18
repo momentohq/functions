@@ -1,21 +1,32 @@
-package momento:http@1.1.0;
+package momento:http@2.0.0;
 
 interface http {
-    use momento:bytes/bytes@1.0.0.{data};
+    use momento:bytes/bytes@2.0.0.{buffer, data, fields, stream-error};
+
+    variant method { get, head, post, put, delete, patch, options, connect, trace, other(string) }
+
+    record header {
+        name: string,
+        value: string,
+    }
 
     record request {
         url: string,
-        verb: string,
-        headers: list<tuple<string, string>>,
+        method: method,
+        headers: list<header>,
+        // A data::buffer body streams to the server as it arrives.
         body: data,
         authorization: authorization,
+        // Total time for the request. None uses the host default.
+        timeout-milliseconds: option<u64>,
     }
 
     /// A response returned from the server.
     record response {
         status: u16,
-        headers: list<tuple<string, string>>,
-        body: data,
+        // Names are matched case-insensitively.
+        headers: fields,
+        body: buffer,
     }
 
     record invalid-url {
@@ -37,14 +48,20 @@ interface http {
     variant error {
         /// An internal error occurred within Momento.
         internal-error,
-        /// An error while making a request. Under construction, may become structured errors in the future.
-        request-error(string),
+        /// The request failed for a reason not covered by another case.
+        request-failed(string),
+        /// The destination resolved to an address outside the function's allowed CIDRs.
+        destination-not-allowed(string),
         /// The provided URL was not valid.
         invalid-url(invalid-url),
         /// A provided header name was not valid.
         invalid-header-name(invalid-header-name),
         /// A provided header value was not valid.
         invalid-header-value(invalid-header-value),
+        /// A data::buffer request body failed while it was being sent.
+        body(stream-error),
+        /// Momento couldn't federate into the request's IAM role.
+        unauthorized(string),
         /// The request did not complete within the allotted time.
         timeout(string),
         /// The connection to the server was not established within the allotted time.
@@ -64,31 +81,20 @@ interface http {
     variant authorization {
         /// No special authorization behavior. You can still set an authorization header if you want.
         none,
-        /// Explicit sigv4 signed request
-        aws-sigv4-secret(aws-sigv4-secret),
-        /// IAM role that Momento will federate into
-        federated(iam-role)
-    }
-
-    record aws-sigv4-secret {
-        access-key-id: string,
-        secret-access-key: string,
-        region: string,
-        service: string,
+        /// Sigv4-sign the request with an IAM role Momento federates into.
+        federated(iam-role),
     }
 
     record iam-role {
         role-arn: string,
+        // The AWS service name the request is signed for, e.g. "s3".
         service: string,
     }
 
     /// Send a web request
     invoke: func(request: request) -> result<response, error>;
-    /// Send a web request with a total per-request timeout, in milliseconds.
-    invoke-with-timeout: func(request: request, timeout-milliseconds: u64) -> result<response, error>;
 }
 
 world imports {
-    import momento:bytes/bytes@1.0.0;
     import http;
 }

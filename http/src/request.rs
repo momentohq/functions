@@ -5,74 +5,14 @@ use momento_functions_bytes::{
     encoding::{Encode, Json},
 };
 
-use crate::wit::momento::http::http;
-
-/// SigV4 credentials for signing an AWS request.
-pub struct AwsSigV4Secret {
-    /// AWS access key ID.
-    pub access_key_id: String,
-    /// AWS secret access key.
-    pub secret_access_key: String,
-    /// AWS region.
-    pub region: String,
-    /// AWS service name.
-    pub service: String,
-}
-
-impl From<AwsSigV4Secret> for http::AwsSigv4Secret {
-    fn from(s: AwsSigV4Secret) -> Self {
-        http::AwsSigv4Secret {
-            access_key_id: s.access_key_id,
-            secret_access_key: s.secret_access_key,
-            region: s.region,
-            service: s.service,
-        }
-    }
-}
-
-/// An IAM role for Momento to federate into when making the request.
-pub struct IamRole {
-    /// The ARN of the IAM role.
-    pub role_arn: String,
-    /// The AWS service name.
-    pub service: String,
-}
-
-impl From<IamRole> for http::IamRole {
-    fn from(r: IamRole) -> Self {
-        http::IamRole {
-            role_arn: r.role_arn,
-            service: r.service,
-        }
-    }
-}
-
-/// Authorization strategy for an HTTP request.
-pub enum Authorization {
-    /// No special authorization. You can still include an `Authorization` header manually.
-    None,
-    /// Sign the request with AWS SigV4 using explicit credentials.
-    AwsSigV4Secret(AwsSigV4Secret),
-    /// Federate into an IAM role for the request.
-    Federated(IamRole),
-}
-
-impl From<Authorization> for http::Authorization {
-    fn from(a: Authorization) -> Self {
-        match a {
-            Authorization::None => http::Authorization::None,
-            Authorization::AwsSigV4Secret(s) => http::Authorization::AwsSigv4Secret(s.into()),
-            Authorization::Federated(r) => http::Authorization::Federated(r.into()),
-        }
-    }
-}
+use crate::{Authorization, Method, wit::momento::http::http};
 
 /// An HTTP request.
 ///
 /// Construct with [`Request::new`] and configure using the builder methods.
 pub struct Request {
     url: String,
-    verb: String,
+    method: Method,
     headers: Vec<(String, String)>,
     body: Data,
     authorization: Authorization,
@@ -86,14 +26,14 @@ impl Request {
     /// ________
     /// Build a GET request:
     /// ```rust,no_run
-    /// use momento_functions_http::Request;
+    /// use momento_functions_http::{Method, Request};
     ///
-    /// let request = Request::new("https://example.com/api", "GET");
+    /// let request = Request::new("https://example.com/api", Method::Get);
     /// ```
-    pub fn new(url: impl Into<String>, verb: impl Into<String>) -> Self {
+    pub fn new(url: impl Into<String>, method: Method) -> Self {
         Self {
             url: url.into(),
-            verb: verb.into(),
+            method,
             headers: Vec::new(),
             body: Data::from(vec![]),
             authorization: Authorization::None,
@@ -112,21 +52,27 @@ impl Request {
     /// # Examples
     /// ________
     /// ```rust,no_run
-    /// use momento_functions_http::Request;
+    /// use momento_functions_http::{Method, Request};
     ///
-    /// let request = Request::new("https://example.com/api", "POST")
+    /// let request = Request::new("https://example.com/api", Method::Post)
     ///     .with_headers([
     ///         ("Content-Type", "application/json"),
     ///         ("Accept", "application/json"),
     ///     ]);
     /// ```
-    pub fn with_headers<K, V>(mut self, headers: impl IntoIterator<Item = (K, V)>) -> Self
+    pub fn with_headers<TName, TValue>(
+        mut self,
+        headers: impl IntoIterator<Item = (TName, TValue)>,
+    ) -> Self
     where
-        K: Into<String>,
-        V: Into<String>,
+        TName: Into<String>,
+        TValue: Into<String>,
     {
-        self.headers
-            .extend(headers.into_iter().map(|(k, v)| (k.into(), v.into())));
+        self.headers.extend(
+            headers
+                .into_iter()
+                .map(|(name, value)| (name.into(), value.into())),
+        );
         self
     }
 
@@ -136,13 +82,13 @@ impl Request {
     /// # Examples
     /// ________
     /// ```rust,no_run
-    /// use momento_functions_http::Request;
     /// use momento_functions_bytes::encoding::Json;
+    /// use momento_functions_http::{Method, Request};
     ///
     /// #[derive(serde::Serialize)]
     /// struct Payload { message: String }
     ///
-    /// let request = match Request::new("https://example.com/api", "POST")
+    /// let request = match Request::new("https://example.com/api", Method::Post)
     ///     .json(Json(Payload { message: "hello".to_string() }))
     /// {
     ///     Ok(request) => request,
@@ -157,7 +103,7 @@ impl Request {
         if let Some(entry) = self
             .headers
             .iter_mut()
-            .find(|(k, _)| k.eq_ignore_ascii_case("content-type"))
+            .find(|(name, _)| name.eq_ignore_ascii_case("content-type"))
         {
             entry.1 = "application/json".to_string();
         } else {
@@ -167,7 +113,8 @@ impl Request {
         Ok(self)
     }
 
-    /// Set the request body.
+    /// Set the request body. A body read from the host, such as the body of the
+    /// request that invoked your function, streams to the server as it arrives.
     pub fn with_body(mut self, body: impl Into<Data>) -> Self {
         self.body = body.into();
         self
@@ -188,30 +135,33 @@ impl Request {
     /// ________
     /// ```rust,no_run
     /// use std::time::Duration;
-    /// use momento_functions_http::Request;
+    /// use momento_functions_http::{Method, Request};
     ///
-    /// let request = Request::new("https://example.com/api", "GET")
+    /// let request = Request::new("https://example.com/api", Method::Get)
     ///     .with_request_timeout(Duration::from_secs(5));
     /// ```
     pub fn with_request_timeout(mut self, timeout: Duration) -> Self {
         self.request_timeout = Some(timeout);
         self
     }
-
-    /// The configured total request timeout, if any.
-    pub(crate) fn request_timeout(&self) -> Option<Duration> {
-        self.request_timeout
-    }
 }
 
 impl From<Request> for http::Request {
-    fn from(r: Request) -> Self {
+    fn from(request: Request) -> Self {
         http::Request {
-            url: r.url,
-            verb: r.verb,
-            headers: r.headers,
-            body: r.body.into(),
-            authorization: r.authorization.into(),
+            url: request.url,
+            method: request.method.into(),
+            headers: request
+                .headers
+                .into_iter()
+                .map(|(name, value)| http::Header { name, value })
+                .collect(),
+            body: request.body.into(),
+            authorization: request.authorization.into(),
+            // A duration past u64::MAX milliseconds is effectively unbounded.
+            timeout_milliseconds: request
+                .request_timeout
+                .map(|timeout| u64::try_from(timeout.as_millis()).unwrap_or(u64::MAX)),
         }
     }
 }

@@ -9,17 +9,16 @@
 //! split -l 1 -da 3 reviews-chunked.json reviews-batchembed.json
 //!
 //! for file in $(ls reviews-batchembed.json*); do
-//!     curl $momento/functions/my-cache/fine-foods-embeddings \
-//!         -H "authorization: $momento_api_key" \
+//!     curl https://api.functions.$MOMENTO_CELL_HOSTNAME/function/fine-foods-embeddings \
+//!         -H "authorization: $MOMENTO_API_KEY" \
 //!         -XPOST --data-binary @$file > reviews-index-$i.json
 //! done
 //! ```
 
 use itertools::Itertools;
 use momento_functions_bytes::encoding::{Extract, Json};
-use momento_functions_guest_web::{WebEnvironment, WebResponse, WebResult, invoke};
-use momento_functions_host_log::{LogDestination, configure_logs};
-use momento_functions_http::{Request as HttpRequest, invoke as http_invoke};
+use momento_functions_guest_web::{WebResponse, WebResult, invoke};
+use momento_functions_http::{Method, Request as HttpRequest, invoke as http_invoke};
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Debug)]
@@ -79,8 +78,6 @@ struct DocumentOutput {
 
 invoke!(generate_embeddings);
 fn generate_embeddings(Json(documents): Json<Vec<DocumentInput>>) -> WebResult<WebResponse> {
-    setup_logging()?;
-
     log::debug!("getting embeddings for {} documents", documents.len());
     let mut response = Vec::with_capacity(documents.len());
 
@@ -109,12 +106,6 @@ fn generate_embeddings(Json(documents): Json<Vec<DocumentInput>>) -> WebResult<W
         .with_body(Json(response))?)
 }
 
-fn setup_logging() -> WebResult<()> {
-    let env = WebEnvironment::load();
-    configure_logs([LogDestination::topic(env.function_name()).into()])?;
-    Ok(())
-}
-
 fn get_embeddings(mut documents: Vec<String>) -> WebResult<Vec<Vec<f32>>> {
     log::debug!("getting embeddings for document with content: {documents:?}");
     for document in &mut documents {
@@ -125,7 +116,7 @@ fn get_embeddings(mut documents: Vec<String>) -> WebResult<Vec<Vec<f32>>> {
 
     let openai_api_key = std::env::var("OPENAI_API_KEY").unwrap_or_default();
     let response = http_invoke(
-        HttpRequest::new("https://api.openai.com/v1/embeddings", "POST")
+        HttpRequest::new("https://api.openai.com/v1/embeddings", Method::Post)
             .with_header("authorization", format!("Bearer {openai_api_key}"))
             .with_header("content-type", "application/json")
             .with_body(

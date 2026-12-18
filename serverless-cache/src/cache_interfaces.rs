@@ -21,7 +21,7 @@ use crate::{
 /// ________
 /// Bytes:
 /// ```rust,no_run
-/// use momento_functions_cache::get;
+/// use momento_functions_serverless_cache::get;
 ///
 /// match get::<Vec<u8>>("my-cache", "my_key") {
 ///     Ok(Some(value)) => { /* use value */ }
@@ -32,7 +32,7 @@ use crate::{
 /// ________
 /// Json:
 /// ```rust,no_run
-/// use momento_functions_cache::get;
+/// use momento_functions_serverless_cache::get;
 /// use momento_functions_bytes::encoding::Json;
 ///
 /// #[derive(serde::Deserialize)]
@@ -64,7 +64,7 @@ pub fn get<T: Extract>(
 /// ________
 /// Bytes:
 /// ```rust,no_run
-/// use momento_functions_cache::set;
+/// use momento_functions_serverless_cache::set;
 /// # use std::time::Duration;
 /// match set(
 ///     "my-cache",
@@ -79,7 +79,7 @@ pub fn get<T: Extract>(
 /// ________
 /// Json:
 /// ```rust,no_run
-/// use momento_functions_cache::set;
+/// use momento_functions_serverless_cache::set;
 /// # use std::time::Duration;
 /// use momento_functions_bytes::encoding::Json;
 ///
@@ -122,8 +122,8 @@ pub fn set<E: Encode>(
 /// ________
 /// Set only if absent:
 /// ```rust,no_run
-/// # use momento_functions_cache::set_if;
-/// # use momento_functions_cache::{ConditionalSetResult, SetIfCondition};
+/// # use momento_functions_serverless_cache::set_if;
+/// # use momento_functions_serverless_cache::{ConditionalSetResult, SetIfCondition};
 /// # use std::time::Duration;
 /// match set_if(
 ///     "my-cache",
@@ -144,8 +144,8 @@ pub fn set<E: Encode>(
 /// ________
 /// Set only if present:
 /// ```rust,no_run
-/// # use momento_functions_cache::set_if;
-/// # use momento_functions_cache::SetIfCondition;
+/// # use momento_functions_serverless_cache::set_if;
+/// # use momento_functions_serverless_cache::SetIfCondition;
 /// # use std::time::Duration;
 /// match set_if(
 ///     "my-cache",
@@ -161,8 +161,8 @@ pub fn set<E: Encode>(
 /// ________
 /// Set only if equal to a specific value:
 /// ```rust,no_run
-/// # use momento_functions_cache::set_if;
-/// # use momento_functions_cache::SetIfCondition;
+/// # use momento_functions_serverless_cache::set_if;
+/// # use momento_functions_serverless_cache::SetIfCondition;
 /// # use std::time::Duration;
 /// match set_if(
 ///     "my-cache",
@@ -204,7 +204,7 @@ pub fn set_if<E: Encode>(
 /// Examples:
 /// ________
 /// ```rust,no_run
-/// use momento_functions_cache::delete;
+/// use momento_functions_serverless_cache::delete;
 ///
 /// match delete("my-cache", "my_key") {
 ///     Ok(()) => {}
@@ -223,7 +223,7 @@ pub fn delete(cache_name: &str, key: impl Into<Data>) -> Result<(), CacheDeleteE
 /// Examples:
 /// ________
 /// ```rust,no_run
-/// use momento_functions_cache::{get_with_hash, GetWithHashValue};
+/// use momento_functions_serverless_cache::{get_with_hash, GetWithHashValue};
 ///
 /// match get_with_hash::<Vec<u8>>("my-cache", "my_key") {
 ///     Ok(Some(entry)) => {
@@ -260,8 +260,8 @@ pub fn get_with_hash<T: Extract>(
 /// ________
 /// Update only if the hash matches (value hasn't changed):
 /// ```rust,no_run
-/// use momento_functions_cache::{SetIfHashCondition, SetIfHashResult};
-/// use momento_functions_cache::set_if_hash;
+/// use momento_functions_serverless_cache::{SetIfHashCondition, SetIfHashResult};
+/// use momento_functions_serverless_cache::set_if_hash;
 /// # use std::time::Duration;
 /// // First, get the current value and its hash
 /// // let entry = get_with_hash("my-cache", "my_key")?;

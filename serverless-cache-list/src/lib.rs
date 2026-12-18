@@ -1,4 +1,4 @@
-//! Host interfaces for working with Momento Cache lists.
+//! Host interfaces for working with Momento Serverless Cache lists.
 //!
 //! This crate provides list operations like push, pop, fetch, and more,
 //! integrated with the momento-functions-bytes crate for efficient buffer management.

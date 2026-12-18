@@ -1,6 +1,6 @@
 use momento_functions_bytes::encoding::{EncodeError, ExtractError};
 
-use momento_functions_cache::CacheError;
+use momento_functions_serverless_cache::CacheError;
 
 /// An error occurred when pushing a value to the back of a list in the cache.
 #[derive(thiserror::Error, Debug)]

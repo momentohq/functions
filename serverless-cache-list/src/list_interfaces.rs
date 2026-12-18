@@ -2,8 +2,8 @@ use momento_functions_bytes::{
     Data,
     encoding::{Encode, Extract},
 };
-use momento_functions_cache::CacheError;
 use momento_functions_collections_common::{CollectionTtl, saturate_ttl};
+use momento_functions_serverless_cache::CacheError;
 
 use crate::{
     errors::{
@@ -31,7 +31,7 @@ use crate::{
 /// ________
 /// Prepend a value to the front of a list:
 /// ```rust,no_run
-/// use momento_functions_cache_list::{list_push_front, CollectionTtl};
+/// use momento_functions_serverless_cache_list::{list_push_front, CollectionTtl};
 /// # use std::time::Duration;
 /// match list_push_front(
 ///     "my-cache",
@@ -78,7 +78,7 @@ pub fn list_push_front<E: Encode>(
 /// ________
 /// Append a value to the back of a list:
 /// ```rust,no_run
-/// use momento_functions_cache_list::{list_push_back, CollectionTtl};
+/// use momento_functions_serverless_cache_list::{list_push_back, CollectionTtl};
 /// # use std::time::Duration;
 /// match list_push_back(
 ///     "my-cache",
@@ -117,7 +117,7 @@ pub fn list_push_back<E: Encode>(
 /// # Examples:
 /// ________
 /// ```rust,no_run
-/// use momento_functions_cache_list::{list_pop_front, PopResult};
+/// use momento_functions_serverless_cache_list::{list_pop_front, PopResult};
 ///
 /// match list_pop_front::<Vec<u8>>("my-cache", "my_list") {
 ///     Ok(PopResult::Found { value, list_length }) => {
@@ -144,7 +144,7 @@ pub fn list_pop_front<T: Extract>(
 /// # Examples:
 /// ________
 /// ```rust,no_run
-/// use momento_functions_cache_list::{list_pop_back, PopResult};
+/// use momento_functions_serverless_cache_list::{list_pop_back, PopResult};
 ///
 /// match list_pop_back::<Vec<u8>>("my-cache", "my_list") {
 ///     Ok(PopResult::Found { value, list_length }) => {
@@ -187,7 +187,7 @@ fn pop_result<T: Extract>(
 /// ________
 /// Erase all elements:
 /// ```rust,no_run
-/// use momento_functions_cache_list::{list_erase, EraseRange};
+/// use momento_functions_serverless_cache_list::{list_erase, EraseRange};
 ///
 /// match list_erase("my-cache", "my_list", EraseRange::All) {
 ///     Ok(result) => { /* inspect result */ }
@@ -197,7 +197,7 @@ fn pop_result<T: Extract>(
 /// ________
 /// Erase specific ranges:
 /// ```rust,no_run
-/// use momento_functions_cache_list::{list_erase, EraseRange, ListRange};
+/// use momento_functions_serverless_cache_list::{list_erase, EraseRange, ListRange};
 ///
 /// match list_erase(
 ///     "my-cache",
@@ -224,7 +224,7 @@ pub fn list_erase(
 /// # Examples:
 /// ________
 /// ```rust,no_run
-/// use momento_functions_cache_list::list_remove;
+/// use momento_functions_serverless_cache_list::list_remove;
 ///
 /// match list_remove(
 ///     "my-cache",
@@ -268,7 +268,7 @@ pub fn list_remove<E: Encode>(
 /// ________
 /// Collect a slice into a `Vec`, defaulting to empty if the list is missing:
 /// ```rust,no_run
-/// use momento_functions_cache_list::list_fetch;
+/// use momento_functions_serverless_cache_list::list_fetch;
 ///
 /// let items: Vec<Vec<u8>> = match list_fetch("my-cache", "my_list", 0, 10) {
 ///     Ok(maybe_iter) => maybe_iter
@@ -285,7 +285,7 @@ pub fn list_remove<E: Encode>(
 /// ________
 /// Stream elements one at a time without collecting:
 /// ```rust,no_run
-/// use momento_functions_cache_list::{list_fetch, StartIndex, EndIndex};
+/// use momento_functions_serverless_cache_list::{list_fetch, StartIndex, EndIndex};
 ///
 /// match list_fetch::<Vec<u8>>("my-cache", "my_list", StartIndex::Unbounded, EndIndex::Unbounded) {
 ///     Ok(Some(items)) => {
@@ -326,7 +326,7 @@ pub fn list_fetch<T: Extract>(
 /// # Examples:
 /// ________
 /// ```rust,no_run
-/// use momento_functions_cache_list::{list_length, LengthResult};
+/// use momento_functions_serverless_cache_list::{list_length, LengthResult};
 ///
 /// match list_length("my-cache", "my_list") {
 ///     Ok(LengthResult::Found(len)) => {
@@ -359,7 +359,7 @@ pub fn list_length(
 /// # Examples:
 /// ________
 /// ```rust,no_run
-/// use momento_functions_cache_list::{list_concatenate_front, CollectionTtl};
+/// use momento_functions_serverless_cache_list::{list_concatenate_front, CollectionTtl};
 /// # use std::time::Duration;
 /// match list_concatenate_front(
 ///     "my-cache",
@@ -410,7 +410,7 @@ pub fn list_concatenate_front<E: Encode>(
 /// # Examples:
 /// ________
 /// ```rust,no_run
-/// use momento_functions_cache_list::{list_concatenate_back, CollectionTtl};
+/// use momento_functions_serverless_cache_list::{list_concatenate_back, CollectionTtl};
 /// # use std::time::Duration;
 /// match list_concatenate_back(
 ///     "my-cache",
@@ -455,7 +455,7 @@ pub fn list_concatenate_back<E: Encode>(
 /// ________
 /// Retain only the first 10 elements:
 /// ```rust,no_run
-/// use momento_functions_cache_list::{list_retain, CollectionTtl, StartIndex, EndIndex};
+/// use momento_functions_serverless_cache_list::{list_retain, CollectionTtl, StartIndex, EndIndex};
 /// # use std::time::Duration;
 /// match list_retain(
 ///     "my-cache",

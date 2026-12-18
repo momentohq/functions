@@ -1,4 +1,4 @@
-//! Demonstrates cache scalar operations: get, set, set_if, and delete.
+//! Demonstrates Serverless Cache scalar operations: get, set, set_if, and delete.
 //!
 //! Functions are not attached to a cache, so this one reads the cache to use from
 //! the `CACHE_NAME` environment variable. Deploy it with that variable set, and an
@@ -7,8 +7,8 @@
 use std::time::Duration;
 
 use momento_functions_bytes::Data;
-use momento_functions_cache::{self as cache, ConditionalSetResult, SetIfCondition};
 use momento_functions_guest_web::{WebError, WebResult, invoke};
+use momento_functions_serverless_cache::{self as cache, ConditionalSetResult, SetIfCondition};
 
 invoke!(demo);
 fn demo(_payload: Data) -> WebResult<String> {

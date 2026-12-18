@@ -1,6 +1,6 @@
 [package]
-name = "momento-functions-cache"
-description = "Host interfaces for Cache interactions"
+name = "momento-functions-serverless-cache"
+description = "Host interfaces for Momento Serverless Cache interactions"
 version.workspace = true
 authors.workspace = true
 repository.workspace = true

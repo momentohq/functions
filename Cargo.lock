@@ -118,15 +118,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "877a4ace8713b0bcf2a4e7eec82529c029f1d0619886d18145fea96c3ffe5c0f"
 
 [[package]]
-name = "example-cache-scalar"
-version = "0.0.0"
-dependencies = [
- "momento-functions-bytes",
- "momento-functions-cache",
- "momento-functions-guest-web",
-]
-
-[[package]]
 name = "example-environment-variables"
 version = "0.0.0"
 dependencies = [
@@ -188,6 +179,15 @@ dependencies = [
  "momento-functions-bytes",
  "momento-functions-guest-web",
  "serde",
+]
+
+[[package]]
+name = "example-serverless-cache-scalar"
+version = "0.0.0"
+dependencies = [
+ "momento-functions-bytes",
+ "momento-functions-guest-web",
+ "momento-functions-serverless-cache",
 ]
 
 [[package]]
@@ -365,30 +365,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "momento-functions-cache"
-version = "0.27.1"
-dependencies = [
- "momento-functions-bytes",
- "serde",
- "serde_json",
- "thiserror",
- "wit-bindgen",
-]
-
-[[package]]
-name = "momento-functions-cache-list"
-version = "0.27.1"
-dependencies = [
- "momento-functions-bytes",
- "momento-functions-cache",
- "momento-functions-collections-common",
- "serde",
- "serde_json",
- "thiserror",
- "wit-bindgen",
-]
-
-[[package]]
 name = "momento-functions-collections-common"
 version = "0.27.1"
 
@@ -452,6 +428,30 @@ dependencies = [
  "momento-functions-host",
  "thiserror",
  "time",
+]
+
+[[package]]
+name = "momento-functions-serverless-cache"
+version = "0.27.1"
+dependencies = [
+ "momento-functions-bytes",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "wit-bindgen",
+]
+
+[[package]]
+name = "momento-functions-serverless-cache-list"
+version = "0.27.1"
+dependencies = [
+ "momento-functions-bytes",
+ "momento-functions-collections-common",
+ "momento-functions-serverless-cache",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "wit-bindgen",
 ]
 
 [[package]]

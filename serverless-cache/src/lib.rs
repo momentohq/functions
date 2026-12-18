@@ -1,4 +1,4 @@
-//! Host interfaces for working with Momento Cache.
+//! Host interfaces for working with Momento Serverless Cache.
 //!
 //! This crate provides interfaces like get() and set(), integrated with
 //! the momento-functions-bytes crate for efficient buffer management.

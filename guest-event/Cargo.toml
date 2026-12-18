@@ -18,9 +18,15 @@ crate-type = ["cdylib"]
 name = "event-json"
 crate-type = ["cdylib"]
 
+[features]
+default = ["log"]
+# Sends the `log` macros to the function's configured log destinations.
+log = ["dep:momento-functions-host-log"]
+
 [dependencies]
-momento-functions-bytes = { workspace = true }
-wit-bindgen             = { workspace = true }
+momento-functions-bytes    = { workspace = true }
+momento-functions-host-log = { workspace = true, optional = true }
+wit-bindgen                = { workspace = true }
 
 [dev-dependencies]
 serde      = { workspace = true }

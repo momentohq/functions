@@ -80,6 +80,8 @@ pub fn event_template<TPayload: Extract>(
     event: types::Event,
     handler: fn(Event<TPayload>) -> Result<EventSuccess, EventError>,
 ) -> Result<Option<String>, types::EventError> {
+    #[cfg(feature = "log")]
+    momento_functions_host_log::init();
     let event = Event::<Data>::from(event).extract_payload()?;
     Ok(handler(event)?.into())
 }

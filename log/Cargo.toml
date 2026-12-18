@@ -12,6 +12,4 @@ categories.workspace = true
 
 [dependencies]
 log         = { workspace = true }
-thiserror   = { workspace = true }
-time        = { workspace = true, features = ["formatting"] }
 wit-bindgen = { workspace = true }

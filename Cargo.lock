@@ -152,6 +152,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "example-logging"
+version = "0.0.0"
+dependencies = [
+ "log",
+ "momento-functions-bytes",
+ "momento-functions-guest-web",
+ "serde",
+]
+
+[[package]]
+name = "example-logging-extended"
+version = "0.0.0"
+dependencies = [
+ "log",
+ "momento-functions-bytes",
+ "momento-functions-guest-web",
+ "serde",
+]
+
+[[package]]
 name = "example-reading-and-sending-headers"
 version = "0.0.0"
 dependencies = [
@@ -353,6 +373,7 @@ name = "momento-functions-guest-event"
 version = "0.27.1"
 dependencies = [
  "momento-functions-bytes",
+ "momento-functions-host-log",
  "serde",
  "serde_json",
  "wit-bindgen",
@@ -363,6 +384,7 @@ name = "momento-functions-guest-web"
 version = "0.27.1"
 dependencies = [
  "momento-functions-bytes",
+ "momento-functions-host-log",
  "serde",
  "serde_json",
  "thiserror",
@@ -386,8 +408,6 @@ name = "momento-functions-host-log"
 version = "0.27.1"
 dependencies = [
  "log",
- "thiserror",
- "time",
  "wit-bindgen",
 ]
 

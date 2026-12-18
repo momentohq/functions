@@ -144,6 +144,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "example-fine-foods-embeddings"
+version = "0.0.0"
+dependencies = [
+ "itertools",
+ "log",
+ "momento-functions-bytes",
+ "momento-functions-guest-web",
+ "momento-functions-http",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "example-function-environment"
 version = "0.0.0"
 dependencies = [
@@ -179,6 +192,42 @@ dependencies = [
  "momento-functions-bytes",
  "momento-functions-guest-web",
  "serde",
+]
+
+[[package]]
+name = "example-sse-proxy"
+version = "0.0.0"
+dependencies = [
+ "momento-functions-bytes",
+ "momento-functions-guest-web",
+ "momento-functions-http",
+]
+
+[[package]]
+name = "example-turbopuffer-index"
+version = "0.0.0"
+dependencies = [
+ "itertools",
+ "log",
+ "momento-functions-bytes",
+ "momento-functions-guest-web",
+ "momento-functions-http",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "example-turbopuffer-index-articles"
+version = "0.0.0"
+dependencies = [
+ "itertools",
+ "log",
+ "momento-functions-bytes",
+ "momento-functions-guest-web",
+ "momento-functions-http",
+ "serde",
+ "serde_json",
+ "tiktoken-rs",
 ]
 
 [[package]]
@@ -408,6 +457,17 @@ name = "momento-functions-host-log"
 version = "0.27.1"
 dependencies = [
  "log",
+ "wit-bindgen",
+]
+
+[[package]]
+name = "momento-functions-http"
+version = "0.27.1"
+dependencies = [
+ "momento-functions-bytes",
+ "serde",
+ "serde_json",
+ "thiserror",
  "wit-bindgen",
 ]
 

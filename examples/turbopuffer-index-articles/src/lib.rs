@@ -7,9 +7,8 @@
 
 use itertools::Itertools;
 use momento_functions_bytes::encoding::{Extract, Json};
-use momento_functions_guest_web::{WebEnvironment, WebError, WebResponse, WebResult, invoke};
-use momento_functions_host_log::{LogDestination, configure_logs};
-use momento_functions_http::{Request as HttpRequest, invoke as http_invoke};
+use momento_functions_guest_web::{WebError, WebResponse, WebResult, invoke};
+use momento_functions_http::{Method, Request as HttpRequest, invoke as http_invoke};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tiktoken_rs::{CoreBPE, cl100k_base_singleton};
@@ -83,8 +82,6 @@ struct TurbopufferDocument {
 
 invoke!(index_documents);
 fn index_documents(Json(documents): Json<Vec<DocumentInput>>) -> WebResult<WebResponse> {
-    setup_logging()?;
-
     let bpe = cl100k_base_singleton();
 
     if documents.is_empty() {
@@ -130,7 +127,7 @@ fn index_in_turbopuffer(
     api_key: &str,
 ) -> WebResult<()> {
     let response = http_invoke(
-        HttpRequest::new(endpoint, "POST")
+        HttpRequest::new(endpoint, Method::Post)
             .with_headers([
                 ("Authorization", api_key),
                 ("Content-Type", "application/json"),
@@ -147,7 +144,7 @@ fn index_in_turbopuffer(
     )?;
     log::debug!("turbopuffer response status: {}", response.status);
     if response.status != 200 {
-        let body = response.body.into_bytes();
+        let body = response.body.into_bytes()?;
         let message = format!(
             "Failed to index documents: {}",
             String::from_utf8(body).unwrap_or_default()
@@ -189,7 +186,7 @@ fn get_embeddings(
     }
 
     let response = http_invoke(
-        HttpRequest::new(OPENAI_URL, "POST")
+        HttpRequest::new(OPENAI_URL, Method::Post)
             .with_header("authorization", format!("Bearer {openai_api_key}"))
             .with_header("content-type", "application/json")
             .with_body(
@@ -202,7 +199,7 @@ fn get_embeddings(
             ),
     )?;
     if response.status != 200 {
-        let bytes = response.body.into_bytes();
+        let bytes = response.body.into_bytes()?;
         log::error!(
             "OpenAI returned non-200: {}",
             String::from_utf8_lossy(&bytes)
@@ -212,10 +209,4 @@ fn get_embeddings(
     let Json(EmbeddingResponse { mut data }) = Json::<EmbeddingResponse>::extract(response.body)?;
     data.sort_by_key(|d| d.index);
     Ok(data)
-}
-
-fn setup_logging() -> WebResult<()> {
-    let env = WebEnvironment::load();
-    configure_logs([LogDestination::topic(env.function_name()).into()])?;
-    Ok(())
 }

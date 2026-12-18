@@ -8,9 +8,8 @@
 
 use itertools::Itertools;
 use momento_functions_bytes::encoding::Json;
-use momento_functions_guest_web::{WebEnvironment, WebResponse, WebResult, invoke};
-use momento_functions_host_log::{LogDestination, configure_logs};
-use momento_functions_http::{Request as HttpRequest, invoke as http_invoke};
+use momento_functions_guest_web::{WebResponse, WebResult, invoke};
+use momento_functions_http::{Method, Request as HttpRequest, invoke as http_invoke};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -33,8 +32,6 @@ struct Document {
 
 invoke!(index_document);
 fn index_document(Json(documents): Json<Vec<Document>>) -> WebResult<WebResponse> {
-    setup_logging()?;
-
     let dimensions = match documents.first() {
         Some(doc) => doc.vector.len(),
         None => {
@@ -62,7 +59,7 @@ fn index_document(Json(documents): Json<Vec<Document>>) -> WebResult<WebResponse
     for chunk in &documents.into_iter().chunks(2000) {
         let chunk: Vec<Document> = chunk.collect();
         let response = http_invoke(
-            HttpRequest::new(&turbopuffer_endpoint, "POST")
+            HttpRequest::new(&turbopuffer_endpoint, Method::Post)
                 .with_headers([
                     ("Authorization", turbopuffer_api_key.as_str()),
                     ("Content-Type", "application/json"),
@@ -78,7 +75,7 @@ fn index_document(Json(documents): Json<Vec<Document>>) -> WebResult<WebResponse
                 ),
         )?;
         if response.status != 200 {
-            let body = response.body.into_bytes();
+            let body = response.body.into_bytes()?;
             let message = format!(
                 "Failed to index documents: {}",
                 String::from_utf8(body).unwrap_or_default()
@@ -92,10 +89,4 @@ fn index_document(Json(documents): Json<Vec<Document>>) -> WebResult<WebResponse
     Ok(WebResponse::new()
         .with_status(200)
         .with_body(json!({ "message": "Documents indexed successfully" }).to_string())?)
-}
-
-fn setup_logging() -> WebResult<()> {
-    let env = WebEnvironment::load();
-    configure_logs([LogDestination::topic(env.function_name()).into()])?;
-    Ok(())
 }

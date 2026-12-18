@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use momento_functions_cache as cache;
+use momento_functions_serverless_cache as cache;
 
 /// Stored in place of a cached response when a write invalidates an item.
 const TOMBSTONE: &[u8] = b"ddb-cache:tombstone";

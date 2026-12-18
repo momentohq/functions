@@ -12,6 +12,8 @@ members = [
     "momento-functions",
     "momento-functions-host",
     "momento-functions-wit",
+    "serverless-cache",
+    "serverless-cache-list",
     "token",
 
     "examples/environment-variables",
@@ -21,6 +23,7 @@ members = [
     "examples/logging",
     "examples/logging-extended",
     "examples/reading-and-sending-headers",
+    "examples/serverless-cache-scalar",
     "examples/web-function",
     "examples/web-function-json-greeter",
     "examples/web-function-token-metadata",
@@ -32,13 +35,10 @@ exclude = [
     "aws-ddb",
     "aws-s3",
     "aws-secrets-manager",
-    "cache",
-    "cache-list",
     "http",
     "topic",
     "valkey",
 
-    "examples/cache-scalar",
     "examples/dynamodb-accelerator",
     "examples/dynamodb-cache-core",
     "examples/dynamodb-cache-federated",
@@ -78,7 +78,6 @@ momento-functions-aws-ddb    = { version = "0", path = "aws-ddb" }
 momento-functions-aws-s3     = { version = "0", path = "aws-s3" }
 momento-functions-aws-secrets-manager = { version = "0", path = "aws-secrets-manager" }
 momento-functions-bytes      = { version = "0", path = "bytes" }
-momento-functions-cache      = { version = "0", path = "cache" }
 momento-functions-collections-common = { version = "0", path = "collections-common" }
 momento-functions-event      = { version = "0", path = "event" }
 momento-functions-guest-event = { version = "0", path = "guest-event" }
@@ -87,6 +86,7 @@ momento-functions-host   = { version = "0", path = "momento-functions-host" }
 momento-functions-host-log = { version = "0", path = "log" }
 momento-functions-http   = { version = "0", path = "http" }
 momento-functions-log   = { version = "0", path = "momento-functions-log" }
+momento-functions-serverless-cache = { version = "0", path = "serverless-cache" }
 momento-functions-token  = { version = "0", path = "token" }
 momento-functions-valkey = { version = "0", path = "valkey" }
 momento-functions-wit   = { version = "0", path = "momento-functions-wit" }

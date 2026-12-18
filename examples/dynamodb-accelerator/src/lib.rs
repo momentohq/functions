@@ -14,7 +14,7 @@ use momento_functions_bytes::{
     Data,
     encoding::{Extract, Json},
 };
-use momento_functions_cache as cache;
+use momento_functions_serverless_cache as cache;
 use momento_functions_guest_web::{WebEnvironment, WebError, WebResponse, WebResult, invoke};
 use momento_functions_host_log::{LogDestination, configure_logs};
 use momento_functions_http::{Request as HttpRequest, invoke as http_invoke};

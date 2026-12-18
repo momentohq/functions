@@ -13,12 +13,14 @@ members = [
     "momento-functions-host",
     "momento-functions-wit",
     "token",
+    "valkey",
 
     "examples/environment-variables",
     "examples/event-function",
     "examples/event-function-json",
     "examples/function-environment",
     "examples/reading-and-sending-headers",
+    "examples/valkey-database",
     "examples/web-function",
     "examples/web-function-json-greeter",
     "examples/web-function-token-metadata",
@@ -34,7 +36,6 @@ exclude = [
     "cache-list",
     "http",
     "topic",
-    "valkey",
 
     "examples/cache-scalar",
     "examples/dynamodb-accelerator",

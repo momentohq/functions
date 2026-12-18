@@ -8,11 +8,9 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-momento-functions-aws-auth             = { workspace = true }
 momento-functions-aws-secrets-manager  = { workspace = true }
 momento-functions-bytes                = { workspace = true }
 momento-functions-guest-web            = { workspace = true }
-momento-functions-host-log             = { workspace = true }
 
 log                                    = { workspace = true }
 serde                                  = { workspace = true }

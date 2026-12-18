@@ -3,6 +3,9 @@ resolver = "2"
 
 members = [
     "aws-auth",
+    "aws-ddb",
+    "aws-s3",
+    "aws-secrets-manager",
     "bytes",
     "collections-common",
     "event",
@@ -17,6 +20,9 @@ members = [
     "serverless-cache-list",
     "token",
 
+    "examples/dynamodb-cache-core",
+    "examples/dynamodb-cache-federated",
+    "examples/dynamodb-cache-proxy",
     "examples/environment-variables",
     "examples/event-function",
     "examples/event-function-json",
@@ -25,6 +31,9 @@ members = [
     "examples/logging",
     "examples/logging-extended",
     "examples/reading-and-sending-headers",
+    "examples/s3-get",
+    "examples/s3-put",
+    "examples/secrets-manager-get",
     "examples/serverless-cache-scalar",
     "examples/sse-proxy",
     "examples/turbopuffer-index",
@@ -37,19 +46,9 @@ members = [
 # Still on the interfaces that came before Functions Next. Each returns to
 # `members` as it moves over.
 exclude = [
-    "aws-ddb",
-    "aws-s3",
-    "aws-secrets-manager",
     "topic",
     "valkey",
 
-    "examples/dynamodb-accelerator",
-    "examples/dynamodb-cache-core",
-    "examples/dynamodb-cache-federated",
-    "examples/dynamodb-cache-proxy",
-    "examples/s3-get",
-    "examples/s3-put",
-    "examples/secrets-manager-get",
     "examples/token-vending-machine",
     "examples/turbopuffer-recommend-articles",
     "examples/turbopuffer-search",

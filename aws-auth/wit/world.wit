@@ -1,0 +1,5 @@
+package momento:functions-aws-auth;
+
+world imports {
+    import momento:aws-auth/aws-auth@2.0.0;
+}

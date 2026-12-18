@@ -1,6 +1,6 @@
 use momento_functions_bytes::encoding::{EncodeError, ExtractError};
 
-use crate::wit::momento::cache_list::cache_list;
+use momento_functions_cache::CacheError;
 
 /// An error occurred when pushing a value to the back of a list in the cache.
 #[derive(thiserror::Error, Debug)]
@@ -13,7 +13,7 @@ pub enum CacheListPushBackError<E: EncodeError> {
     },
     /// An error occurred when calling the host cache function.
     #[error(transparent)]
-    CacheError(#[from] cache_list::Error),
+    CacheError(#[from] CacheError),
 }
 
 /// An error occurred when pushing a value to the front of a list in the cache.
@@ -27,7 +27,7 @@ pub enum CacheListPushFrontError<E: EncodeError> {
     },
     /// An error occurred when calling the host cache function.
     #[error(transparent)]
-    CacheError(#[from] cache_list::Error),
+    CacheError(#[from] CacheError),
 }
 
 /// An error occurred when popping a value from a list in the cache.
@@ -41,7 +41,7 @@ pub enum CacheListPopError<E: ExtractError> {
     },
     /// An error occurred when calling the host cache function.
     #[error(transparent)]
-    CacheError(#[from] cache_list::Error),
+    CacheError(#[from] CacheError),
 }
 
 /// An error occurred when erasing elements from a list in the cache.
@@ -49,7 +49,7 @@ pub enum CacheListPopError<E: ExtractError> {
 pub enum CacheListEraseError {
     /// An error occurred when calling the host cache function.
     #[error(transparent)]
-    CacheError(#[from] cache_list::Error),
+    CacheError(#[from] CacheError),
 }
 
 /// An error occurred when removing elements from a list in the cache.
@@ -63,7 +63,7 @@ pub enum CacheListRemoveError<E: EncodeError> {
     },
     /// An error occurred when calling the host cache function.
     #[error(transparent)]
-    CacheError(#[from] cache_list::Error),
+    CacheError(#[from] CacheError),
 }
 
 /// An error occurred when fetching elements from a list in the cache.
@@ -74,7 +74,7 @@ pub enum CacheListRemoveError<E: EncodeError> {
 pub enum CacheListFetchError {
     /// An error occurred when calling the host cache function.
     #[error(transparent)]
-    CacheError(#[from] cache_list::Error),
+    CacheError(#[from] CacheError),
 }
 
 /// An error occurred when getting the length of a list in the cache.
@@ -82,7 +82,7 @@ pub enum CacheListFetchError {
 pub enum CacheListLengthError {
     /// An error occurred when calling the host cache function.
     #[error(transparent)]
-    CacheError(#[from] cache_list::Error),
+    CacheError(#[from] CacheError),
 }
 
 /// An error occurred when concatenating values to a list in the cache.
@@ -96,7 +96,7 @@ pub enum CacheListConcatenateError<E: EncodeError> {
     },
     /// An error occurred when calling the host cache function.
     #[error(transparent)]
-    CacheError(#[from] cache_list::Error),
+    CacheError(#[from] CacheError),
 }
 
 /// An error occurred when retaining elements in a list in the cache.
@@ -104,5 +104,5 @@ pub enum CacheListConcatenateError<E: EncodeError> {
 pub enum CacheListRetainError {
     /// An error occurred when calling the host cache function.
     #[error(transparent)]
-    CacheError(#[from] cache_list::Error),
+    CacheError(#[from] CacheError),
 }

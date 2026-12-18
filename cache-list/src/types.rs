@@ -1,4 +1,4 @@
-use crate::wit::momento::cache_list::cache_list;
+use crate::wit::momento::serverless_cache::cache_list;
 
 /// Result of a pop operation on a list.
 pub enum PopResult<T> {

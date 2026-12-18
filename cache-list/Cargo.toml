@@ -12,6 +12,7 @@ categories.workspace = true
 
 [dependencies]
 momento-functions-bytes              = { workspace = true }
+momento-functions-cache              = { workspace = true }
 momento-functions-collections-common = { workspace = true }
 
 serde                   = { workspace = true }

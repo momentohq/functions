@@ -1,6 +1,6 @@
 use momento_functions_bytes::Data;
 
-use crate::wit::momento::cache_scalar::cache_scalar;
+use crate::wit::momento::serverless_cache::cache_scalar;
 
 /// Conditionally set a value in the cache.
 pub enum SetIfCondition {
@@ -89,9 +89,7 @@ pub enum SetIfHashResult {
 impl From<cache_scalar::SetIfHashResult> for SetIfHashResult {
     fn from(value: cache_scalar::SetIfHashResult) -> Self {
         match value {
-            cache_scalar::SetIfHashResult::Stored(data) => {
-                Self::Stored(Data::from(data).into_bytes())
-            }
+            cache_scalar::SetIfHashResult::Stored(hash) => Self::Stored(hash),
             cache_scalar::SetIfHashResult::NotStored => Self::NotStored,
         }
     }

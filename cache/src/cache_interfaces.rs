@@ -6,13 +6,13 @@ use momento_functions_bytes::{
 };
 
 use crate::{
-    CacheSetError, SetIfCondition,
+    CacheError, CacheSetError, SetIfCondition,
     errors::{
         CacheDeleteError, CacheGetError, CacheGetWithHashError, CacheSetIfError,
         CacheSetIfHashError,
     },
     set_if::{ConditionalSetResult, GetWithHashValue, SetIfHashCondition, SetIfHashResult},
-    wit::momento::cache_scalar::cache_scalar,
+    wit::momento::serverless_cache::cache_scalar,
 };
 
 /// Get a value from the cache.
@@ -23,7 +23,7 @@ use crate::{
 /// ```rust,no_run
 /// use momento_functions_cache::get;
 ///
-/// match get::<Vec<u8>>("my_key") {
+/// match get::<Vec<u8>>("my-cache", "my_key") {
 ///     Ok(Some(value)) => { /* use value */ }
 ///     Ok(None) => { /* key not found */ }
 ///     Err(e) => eprintln!("cache get failed: {e}"),
@@ -40,14 +40,17 @@ use crate::{
 ///   message: String
 /// }
 ///
-/// match get::<Json<MyStruct>>("my_key") {
+/// match get::<Json<MyStruct>>("my-cache", "my_key") {
 ///     Ok(Some(Json(value))) => { /* use value */ }
 ///     Ok(None) => { /* key not found */ }
 ///     Err(e) => eprintln!("cache get failed: {e}"),
 /// }
 /// ```
-pub fn get<T: Extract>(key: impl Into<Data>) -> Result<Option<T>, CacheGetError<T::Error>> {
-    match cache_scalar::get(key.into().into())? {
+pub fn get<T: Extract>(
+    cache_name: &str,
+    key: impl Into<Data>,
+) -> Result<Option<T>, CacheGetError<T::Error>> {
+    match cache_scalar::get(cache_name, key.into().into()).map_err(CacheError::from)? {
         Some(v) => T::extract(v.into())
             .map(Some)
             .map_err(|e| CacheGetError::ExtractFailed { cause: e }),
@@ -64,6 +67,7 @@ pub fn get<T: Extract>(key: impl Into<Data>) -> Result<Option<T>, CacheGetError<
 /// use momento_functions_cache::set;
 /// # use std::time::Duration;
 /// match set(
+///     "my-cache",
 ///     "my_key",
 ///     b"hello".to_vec(),
 ///     Duration::from_secs(60),
@@ -85,6 +89,7 @@ pub fn get<T: Extract>(key: impl Into<Data>) -> Result<Option<T>, CacheGetError<
 /// }
 ///
 /// match set(
+///     "my-cache",
 ///     "my_key",
 ///     Json(MyStruct { hello: "hello".to_string() }),
 ///     Duration::from_secs(60),
@@ -94,11 +99,13 @@ pub fn get<T: Extract>(key: impl Into<Data>) -> Result<Option<T>, CacheGetError<
 /// }
 /// ```
 pub fn set<E: Encode>(
+    cache_name: &str,
     key: impl Into<Data>,
     value: E,
     ttl: Duration,
 ) -> Result<(), CacheSetError<E::Error>> {
     cache_scalar::set(
+        cache_name,
         key.into().into(),
         value
             .try_serialize()
@@ -106,7 +113,7 @@ pub fn set<E: Encode>(
             .into(),
         saturate_ttl(ttl),
     )
-    .map_err(Into::into)
+    .map_err(|e| CacheError::from(e).into())
 }
 
 /// Conditionally set a value in the cache based on a condition.
@@ -119,6 +126,7 @@ pub fn set<E: Encode>(
 /// # use momento_functions_cache::{ConditionalSetResult, SetIfCondition};
 /// # use std::time::Duration;
 /// match set_if(
+///     "my-cache",
 ///     "my_key",
 ///     b"hello".to_vec(),
 ///     Duration::from_secs(60),
@@ -140,6 +148,7 @@ pub fn set<E: Encode>(
 /// # use momento_functions_cache::SetIfCondition;
 /// # use std::time::Duration;
 /// match set_if(
+///     "my-cache",
 ///     "my_key",
 ///     b"updated".to_vec(),
 ///     Duration::from_secs(60),
@@ -156,6 +165,7 @@ pub fn set<E: Encode>(
 /// # use momento_functions_cache::SetIfCondition;
 /// # use std::time::Duration;
 /// match set_if(
+///     "my-cache",
 ///     "my_key",
 ///     b"new_value".to_vec(),
 ///     Duration::from_secs(60),
@@ -166,12 +176,14 @@ pub fn set<E: Encode>(
 /// }
 /// ```
 pub fn set_if<E: Encode>(
+    cache_name: &str,
     key: impl Into<Data>,
     value: E,
     ttl: Duration,
     condition: SetIfCondition,
 ) -> Result<ConditionalSetResult<()>, CacheSetIfError<E::Error>> {
     cache_scalar::set_if(
+        cache_name,
         key.into().into(),
         value
             .try_serialize()
@@ -181,7 +193,7 @@ pub fn set_if<E: Encode>(
         condition.into(),
     )
     .map(Into::into)
-    .map_err(Into::into)
+    .map_err(|e| CacheError::from(e).into())
 }
 
 /// Delete a value from the cache.
@@ -194,13 +206,13 @@ pub fn set_if<E: Encode>(
 /// ```rust,no_run
 /// use momento_functions_cache::delete;
 ///
-/// match delete("my_key") {
+/// match delete("my-cache", "my_key") {
 ///     Ok(()) => {}
 ///     Err(e) => eprintln!("cache delete failed: {e}"),
 /// }
 /// ```
-pub fn delete(key: impl Into<Data>) -> Result<(), CacheDeleteError> {
-    cache_scalar::delete(key.into().into()).map_err(Into::into)
+pub fn delete(cache_name: &str, key: impl Into<Data>) -> Result<(), CacheDeleteError> {
+    cache_scalar::delete(cache_name, key.into().into()).map_err(|e| CacheError::from(e).into())
 }
 
 /// Get a value from the cache along with its hash.
@@ -213,7 +225,7 @@ pub fn delete(key: impl Into<Data>) -> Result<(), CacheDeleteError> {
 /// ```rust,no_run
 /// use momento_functions_cache::{get_with_hash, GetWithHashValue};
 ///
-/// match get_with_hash::<Vec<u8>>("my_key") {
+/// match get_with_hash::<Vec<u8>>("my-cache", "my_key") {
 ///     Ok(Some(entry)) => {
 ///         // use entry.value and entry.hash
 ///     }
@@ -222,15 +234,16 @@ pub fn delete(key: impl Into<Data>) -> Result<(), CacheDeleteError> {
 /// }
 /// ```
 pub fn get_with_hash<T: Extract>(
+    cache_name: &str,
     key: impl Into<Data>,
 ) -> Result<Option<GetWithHashValue<T>>, CacheGetWithHashError<T::Error>> {
-    match cache_scalar::get_with_hash(key.into().into())? {
+    match cache_scalar::get_with_hash(cache_name, key.into().into()).map_err(CacheError::from)? {
         cache_scalar::GetWithHashResult::Found(found) => {
             let value = T::extract(Data::from(found.value))
                 .map_err(|e| CacheGetWithHashError::ExtractFailed { cause: e })?;
             Ok(Some(GetWithHashValue {
                 value,
-                hash: Data::from(found.hash).into_bytes(),
+                hash: found.hash,
             }))
         }
         cache_scalar::GetWithHashResult::Missing => Ok(None),
@@ -251,10 +264,11 @@ pub fn get_with_hash<T: Extract>(
 /// use momento_functions_cache::set_if_hash;
 /// # use std::time::Duration;
 /// // First, get the current value and its hash
-/// // let entry = get_with_hash("my_key")?;
+/// // let entry = get_with_hash("my-cache", "my_key")?;
 /// let previous_hash = vec![1, 2, 3]; // Hash from a previous get_with_hash call
 ///
 /// match set_if_hash(
+///     "my-cache",
 ///     "my_key",
 ///     b"new_value".to_vec(),
 ///     Duration::from_secs(60),
@@ -270,12 +284,14 @@ pub fn get_with_hash<T: Extract>(
 /// }
 /// ```
 pub fn set_if_hash<E: Encode>(
+    cache_name: &str,
     key: impl Into<Data>,
     value: E,
     ttl: Duration,
     condition: SetIfHashCondition,
 ) -> Result<SetIfHashResult, CacheSetIfHashError<E::Error>> {
     cache_scalar::set_if_hash(
+        cache_name,
         key.into().into(),
         value
             .try_serialize()
@@ -285,7 +301,7 @@ pub fn set_if_hash<E: Encode>(
         condition.into(),
     )
     .map(Into::into)
-    .map_err(Into::into)
+    .map_err(|e| CacheError::from(e).into())
 }
 
 fn saturate_ttl(ttl: Duration) -> u64 {

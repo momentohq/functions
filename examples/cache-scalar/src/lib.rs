@@ -1,59 +1,60 @@
 //! Demonstrates cache scalar operations: get, set, set_if, and delete.
+//!
+//! Functions are not attached to a cache, so this one reads the cache to use from
+//! the `CACHE_NAME` environment variable. Deploy it with that variable set, and an
+//! execution role that can read and write the cache.
 
 use std::time::Duration;
 
 use momento_functions_bytes::Data;
-use momento_functions_cache::{self as cache, SetIfCondition};
-use momento_functions_guest_web::{WebResult, invoke};
+use momento_functions_cache::{self as cache, ConditionalSetResult, SetIfCondition};
+use momento_functions_guest_web::{WebError, WebResult, invoke};
 
 invoke!(demo);
-fn demo(_payload: Data) -> WebResult<&'static str> {
+fn demo(_payload: Data) -> WebResult<String> {
+    let cache_name = std::env::var("CACHE_NAME")
+        .map_err(|_| WebError::message("Set CACHE_NAME to the cache this function should use"))?;
     let ttl = Duration::from_secs(60);
+    let mut report = Vec::new();
 
-    // Set 'greeting' to 'Hello, World!'
-    cache::set("greeting", b"Hello, World!".to_vec(), ttl)?;
+    cache::set(&cache_name, "greeting", "Hello, World!", ttl)?;
+    let greeting: Option<String> = cache::get(&cache_name, "greeting")?;
+    report.push(format!("greeting: {greeting:?}"));
 
-    // Get 'greeting'
-    let _value: Option<Vec<u8>> = cache::get("greeting")?;
+    cache::set(&cache_name, "counter", "0", ttl)?;
 
-    // Set 'counter' to '0'
-    cache::set("counter", b"0".to_vec(), ttl)?;
+    cache::set(&cache_name, "temp-data", "temporary", ttl)?;
+    cache::delete(&cache_name, "temp-data")?;
+    let deleted: Option<String> = cache::get(&cache_name, "temp-data")?;
+    report.push(format!("temp-data after delete: {deleted:?}"));
 
-    // Set 'temp-data' to 'temporary'
-    cache::set("temp-data", b"temporary".to_vec(), ttl)?;
+    // A fresh key, so the first conditional set stores and the second does not.
+    cache::delete(&cache_name, "new-key")?;
+    for value in ["first-value", "second-value"] {
+        let result = cache::set_if(&cache_name, "new-key", value, ttl, SetIfCondition::Absent)?;
+        report.push(format!(
+            "set_if new-key={value} when absent: {}",
+            stored(result)
+        ));
+    }
 
-    // Delete 'temp-data'
-    cache::delete("temp-data")?;
-
-    // Get 'temp-data' after delete (should be None)
-    let _deleted_value: Option<Vec<u8>> = cache::get("temp-data")?;
-
-    // set_if 'new-key' with condition Absent (key doesn't exist yet, will be Stored)
-    let _result = cache::set_if(
-        "new-key",
-        b"first-value".to_vec(),
-        ttl,
-        SetIfCondition::Absent,
-    )?;
-
-    // set_if 'new-key' with condition Absent again (key now exists, will be NotStored)
-    let _result = cache::set_if(
-        "new-key",
-        b"second-value".to_vec(),
-        ttl,
-        SetIfCondition::Absent,
-    )?;
-
-    // set_if 'counter' to '1' with condition NotEqual('999') (will succeed, value is '0')
-    let _result = cache::set_if(
+    let result = cache::set_if(
+        &cache_name,
         "counter",
-        b"1".to_vec(),
+        "1",
         ttl,
-        SetIfCondition::NotEqual(b"999".to_vec().into()),
+        SetIfCondition::NotEqual("999".into()),
     )?;
+    report.push(format!("set_if counter=1 when not 999: {}", stored(result)));
+    let counter: Option<String> = cache::get(&cache_name, "counter")?;
+    report.push(format!("counter: {counter:?}"));
 
-    // Get final 'counter' value
-    let _value: Option<Vec<u8>> = cache::get("counter")?;
+    Ok(report.join("\n"))
+}
 
-    Ok("Cache scalar demo completed!")
+fn stored(result: ConditionalSetResult<()>) -> &'static str {
+    match result {
+        ConditionalSetResult::Stored(()) => "stored",
+        ConditionalSetResult::NotStored => "not stored",
+    }
 }

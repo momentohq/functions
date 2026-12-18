@@ -4,6 +4,8 @@ resolver = "2"
 members = [
     "aws-auth",
     "bytes",
+    "cache",
+    "cache-list",
     "collections-common",
     "event",
     "guest-event",
@@ -14,6 +16,7 @@ members = [
     "momento-functions-wit",
     "token",
 
+    "examples/cache-scalar",
     "examples/environment-variables",
     "examples/event-function",
     "examples/event-function-json",
@@ -32,13 +35,10 @@ exclude = [
     "aws-ddb",
     "aws-s3",
     "aws-secrets-manager",
-    "cache",
-    "cache-list",
     "http",
     "topic",
     "valkey",
 
-    "examples/cache-scalar",
     "examples/dynamodb-accelerator",
     "examples/dynamodb-cache-core",
     "examples/dynamodb-cache-federated",

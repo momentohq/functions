@@ -6,10 +6,9 @@
 use std::{collections::HashMap, mem::take};
 
 use momento_functions_bytes::encoding::{Extract, Json};
-use momento_functions_guest_web::{WebEnvironment, WebError, WebResponse, WebResult, invoke};
-use momento_functions_host_log::{LogDestination, configure_logs};
-use momento_functions_http::{Request as HttpRequest, invoke as http_invoke};
-use momento_functions_valkey::{ClusterClient, Command, Value, get_managed_cluster_client};
+use momento_functions_guest_web::{WebError, WebResponse, WebResult, invoke};
+use momento_functions_http::{Method, Request as HttpRequest, invoke as http_invoke};
+use momento_functions_valkey::{Client, Command, Value, get_managed_cluster_client};
 use serde::{Deserialize, Serialize};
 use sha2::Digest;
 
@@ -29,8 +28,6 @@ struct Document {
 
 invoke!(search);
 fn search(Json(body): Json<Request>) -> WebResult<WebResponse> {
-    setup_logging()?;
-
     let Request { query, topk } = body;
     let topk = topk.unwrap_or(5);
     log::debug!("getting top {topk} documents for search: {query:?}");
@@ -40,7 +37,7 @@ fn search(Json(body): Json<Request>) -> WebResult<WebResponse> {
     let query_hash: [u8; 32] = hasher.finalize().into();
 
     let cluster_name = std::env::var("CLUSTER_NAME").unwrap_or_default();
-    let client = get_managed_cluster_client(&cluster_name);
+    let client = get_managed_cluster_client(&cluster_name)?;
     let query_embedding = get_cached_query_embedding(query, query_hash, &client)?;
 
     let mut cmd = Command::builder("FT.SEARCH");
@@ -228,7 +225,7 @@ impl ParserExpect {
 
 fn expect_data(value: Value, what: &str) -> WebResult<Vec<u8>> {
     match value {
-        Value::Data(data) => Ok(data.into_bytes()),
+        Value::Data(data) => Ok(data.into_bytes()?),
         _ => Err(WebError::message(format!("Expected Data type for {what}"))),
     }
 }
@@ -236,12 +233,12 @@ fn expect_data(value: Value, what: &str) -> WebResult<Vec<u8>> {
 fn get_cached_query_embedding(
     query: String,
     query_hash: [u8; 32],
-    client: &ClusterClient,
+    client: &Client,
 ) -> WebResult<Vec<u8>> {
     match client.command(Command::get(query_hash.to_vec()))? {
         Value::Data(data) => {
             log::debug!("cache hit for query embedding");
-            Ok(data.into_bytes())
+            Ok(data.into_bytes()?)
         }
         Value::Nil => {
             log::debug!("cache miss, querying embeddings from OpenAI");
@@ -272,7 +269,7 @@ fn get_embedding(query: &str) -> WebResult<Vec<f32>> {
     let query = query.replace('\n', " ");
     let openai_api_key = std::env::var("OPENAI_API_KEY").unwrap_or_default();
     let response = http_invoke(
-        HttpRequest::new("https://api.openai.com/v1/embeddings", "POST")
+        HttpRequest::new("https://api.openai.com/v1/embeddings", Method::Post)
             .with_header("authorization", format!("Bearer {openai_api_key}"))
             .with_header("content-type", "application/json")
             .with_body(
@@ -290,10 +287,4 @@ fn get_embedding(query: &str) -> WebResult<Vec<f32>> {
         .next()
         .map(|d| d.embedding)
         .ok_or_else(|| WebError::message("Failed to get embedding for query"))
-}
-
-fn setup_logging() -> WebResult<()> {
-    let env = WebEnvironment::load();
-    configure_logs([LogDestination::topic(env.function_name()).into()])?;
-    Ok(())
 }

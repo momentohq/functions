@@ -1,5 +1,7 @@
 use momento_functions_bytes::Data;
 
+use crate::{CommandBuilder, wit::momento::valkey::valkey};
+
 /// A complete Valkey command, ready to send.
 ///
 /// Use the convenience constructors for common commands, or [`Command::builder`]
@@ -82,30 +84,11 @@ impl From<&str> for Command {
     }
 }
 
-impl From<CommandBuilder> for Command {
-    fn from(b: CommandBuilder) -> Self {
-        Self {
-            command: b.command,
-            arguments: b.arguments,
+impl From<Command> for valkey::Command {
+    fn from(command: Command) -> Self {
+        valkey::Command {
+            command: command.command,
+            arguments: command.arguments.into_iter().map(Into::into).collect(),
         }
-    }
-}
-
-/// A builder for fully custom Valkey commands.
-///
-/// Obtain one via [`Command::builder`].
-pub struct CommandBuilder {
-    command: String,
-    arguments: Vec<Data>,
-}
-
-impl CommandBuilder {
-    /// Append an argument to the command.
-    ///
-    /// Your contract for argument types and ordering is between you and Valkey —
-    /// nothing here is validated.
-    pub fn argument(&mut self, argument: impl Into<Data>) -> &mut Self {
-        self.arguments.push(argument.into());
-        self
     }
 }

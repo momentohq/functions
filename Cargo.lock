@@ -240,6 +240,83 @@ dependencies = [
 ]
 
 [[package]]
+name = "example-turbopuffer-recommend-articles"
+version = "0.0.0"
+dependencies = [
+ "log",
+ "momento-functions-bytes",
+ "momento-functions-guest-web",
+ "momento-functions-http",
+ "momento-functions-serverless-cache",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "example-turbopuffer-search"
+version = "0.0.0"
+dependencies = [
+ "log",
+ "momento-functions-bytes",
+ "momento-functions-guest-web",
+ "momento-functions-http",
+ "momento-functions-serverless-cache",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "example-turbopuffer-search-articles"
+version = "0.0.0"
+dependencies = [
+ "log",
+ "momento-functions-bytes",
+ "momento-functions-guest-web",
+ "momento-functions-http",
+ "momento-functions-serverless-cache",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "example-valkey-cluster-vector-index"
+version = "0.0.0"
+dependencies = [
+ "log",
+ "momento-functions-bytes",
+ "momento-functions-guest-web",
+ "momento-functions-valkey",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "example-valkey-cluster-vector-search"
+version = "0.0.0"
+dependencies = [
+ "log",
+ "momento-functions-bytes",
+ "momento-functions-guest-web",
+ "momento-functions-http",
+ "momento-functions-valkey",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
+name = "example-valkey-vector-embeddings"
+version = "0.0.0"
+dependencies = [
+ "log",
+ "momento-functions-bytes",
+ "momento-functions-guest-web",
+ "momento-functions-http",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "example-web-function"
 version = "0.0.0"
 dependencies = [
@@ -520,6 +597,15 @@ version = "0.27.1"
 dependencies = [
  "serde",
  "serde_json",
+ "thiserror",
+ "wit-bindgen",
+]
+
+[[package]]
+name = "momento-functions-valkey"
+version = "0.27.1"
+dependencies = [
+ "momento-functions-bytes",
  "thiserror",
  "wit-bindgen",
 ]

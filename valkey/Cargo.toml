@@ -1,6 +1,6 @@
 [package]
 name = "momento-functions-valkey"
-description = "Host interfaces for Valkey cluster interactions"
+description = "Host interfaces for Valkey database and cluster interactions"
 version.workspace = true
 authors.workspace = true
 repository.workspace = true

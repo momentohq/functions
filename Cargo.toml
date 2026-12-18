@@ -16,6 +16,7 @@ members = [
     "serverless-cache",
     "serverless-cache-list",
     "token",
+    "valkey",
 
     "examples/environment-variables",
     "examples/event-function",
@@ -29,6 +30,12 @@ members = [
     "examples/sse-proxy",
     "examples/turbopuffer-index",
     "examples/turbopuffer-index-articles",
+    "examples/turbopuffer-recommend-articles",
+    "examples/turbopuffer-search",
+    "examples/turbopuffer-search-articles",
+    "examples/valkey-cluster-vector-index",
+    "examples/valkey-cluster-vector-search",
+    "examples/valkey-vector-embeddings",
     "examples/web-function",
     "examples/web-function-json-greeter",
     "examples/web-function-token-metadata",
@@ -41,7 +48,6 @@ exclude = [
     "aws-s3",
     "aws-secrets-manager",
     "topic",
-    "valkey",
 
     "examples/dynamodb-accelerator",
     "examples/dynamodb-cache-core",
@@ -51,12 +57,6 @@ exclude = [
     "examples/s3-put",
     "examples/secrets-manager-get",
     "examples/token-vending-machine",
-    "examples/turbopuffer-recommend-articles",
-    "examples/turbopuffer-search",
-    "examples/turbopuffer-search-articles",
-    "examples/valkey-cluster-vector-index",
-    "examples/valkey-cluster-vector-search",
-    "examples/valkey-vector-embeddings",
 ]
 
 [workspace.package]

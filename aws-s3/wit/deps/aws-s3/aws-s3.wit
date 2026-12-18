@@ -1,8 +1,8 @@
-package momento:aws-s3@1.1.0;
+package momento:aws-s3@2.0.0;
 
 interface aws-s3 {
-    use momento:aws-auth/aws-auth@1.0.0.{credentials-provider};
-    use momento:bytes/bytes@1.0.0.{data};
+    use momento:aws-auth/aws-auth@2.0.0.{credentials-provider, retry-policy, retry-policy-error};
+    use momento:bytes/bytes@2.0.0.{buffer, data};
 
     variant s3-error {
       /// The request was not authorized.
@@ -18,6 +18,7 @@ interface aws-s3 {
    record put-object-request {
      bucket: string,
      key: string,
+     // A data::buffer body streams to S3 as it arrives.
      body: data,
      metadata: list<tuple<string, string>>,
    }
@@ -34,7 +35,7 @@ interface aws-s3 {
    }
 
    record get-object-output {
-     body: option<data>,
+     body: buffer,
      etag: option<string>,
      version-id: option<string>,
      expiration: option<string>,
@@ -42,14 +43,13 @@ interface aws-s3 {
    }
 
    resource client {
-     constructor(credentials: borrow<credentials-provider>);
+     constructor(credentials: borrow<credentials-provider>, retry: retry-policy) -> result<client, retry-policy-error>;
      put: func(request: put-object-request) -> result<put-object-output, s3-error>;
-     get: func(request: get-object-request) -> result<get-object-output, s3-error>;
+     // None when the key doesn't exist.
+     get: func(request: get-object-request) -> result<option<get-object-output>, s3-error>;
    }
 }
 
 world imports {
-    import momento:aws-auth/aws-auth@1.0.0;
-    import momento:bytes/bytes@1.0.0;
     import aws-s3;
 }

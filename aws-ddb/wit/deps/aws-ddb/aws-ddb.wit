@@ -1,8 +1,8 @@
-package momento:aws-ddb@1.0.0;
+package momento:aws-ddb@2.0.0;
 
 interface aws-ddb {
-    use momento:aws-auth/aws-auth@1.0.0.{credentials-provider};
-    use momento:bytes/bytes@1.0.0.{data};
+    use momento:aws-auth/aws-auth@2.0.0.{credentials-provider, retry-policy, retry-policy-error};
+    use momento:bytes/bytes@2.0.0.{buffer, data};
 
     variant ddb-error {
         /// The request was not authorized.
@@ -11,6 +11,8 @@ interface aws-ddb {
         malformed(string),
         /// The request failed for some other reason.
         other(string),
+        /// DynamoDB is throttling requests. Transient; back off and retry.
+        throttled(string),
     }
 
     record key-attribute {
@@ -75,7 +77,8 @@ interface aws-ddb {
         condition: option<conditional>,
     }
     record put-item-output {
-        attributes: option<item>,
+        // Same json format as `item`.
+        attributes: option<buffer>,
         consumed-capacity: option<consumed-capacity>,
     }
 
@@ -88,19 +91,18 @@ interface aws-ddb {
         expression-attribute-names: option<list<tuple<string, string>>>,
     }
     record get-item-output {
-        item: option<item>,
+        // Same json format as `item`.
+        item: option<buffer>,
         consumed-capacity: option<consumed-capacity>,
     }
 
     resource client {
-        constructor(credentials: borrow<credentials-provider>);
+        constructor(credentials: borrow<credentials-provider>, retry: retry-policy) -> result<client, retry-policy-error>;
         put-item: func(request: put-item-request) -> result<put-item-output, ddb-error>;
         get-item: func(request: get-item-request) -> result<get-item-output, ddb-error>;
     }
 }
 
 world imports {
-    import momento:aws-auth/aws-auth@1.0.0;
-    import momento:bytes/bytes@1.0.0;
     import aws-ddb;
 }

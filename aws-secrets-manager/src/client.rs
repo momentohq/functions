@@ -1,8 +1,9 @@
 use std::time::Duration;
 
 use crate::wit::momento::aws_secrets::aws_secrets::{self as aws_secrets};
-use momento_functions_aws_auth::CredentialsProvider;
-use momento_functions_bytes::encoding::{Extract, ExtractError};
+use crate::{GetSecretValueRequest, SecretsError, SecretsManagerGetSecretValueError};
+use momento_functions_aws_auth::{CredentialsProvider, RetryPolicy, RetryPolicyError};
+use momento_functions_bytes::encoding::Extract;
 
 /// Secrets Manager client for host interfaces.
 ///
@@ -14,64 +15,28 @@ pub struct SecretsManagerClient {
     client: aws_secrets::Client,
 }
 
-/// Builder for a Secrets Manager `GetSecretValue` request.
-///
-/// Use `GetSecretValueRequest::new("your secret ID")` to construct what you need.
-pub struct GetSecretValueRequest {
-    secret_id: String,
-    version_id: Option<String>,
-    version_stage: Option<String>,
-}
-
-impl GetSecretValueRequest {
-    /// Create a new request builder for the specified secret.
-    ///
-    /// # Arguments
-    /// * `secret_id` - The name or ARN of the secret to retrieve.
-    pub fn new(secret_id: impl Into<String>) -> Self {
-        Self {
-            secret_id: secret_id.into(),
-            version_id: None,
-            version_stage: None,
-        }
-    }
-
-    /// Set the specific version of the secret to retrieve.
-    pub fn version_id(mut self, version_id: impl Into<String>) -> Self {
-        self.version_id = Some(version_id.into());
-        self
-    }
-
-    /// Set the version stage of the secret to retrieve (e.g., "AWSCURRENT", "AWSPENDING").
-    pub fn version_stage(mut self, version_stage: impl Into<String>) -> Self {
-        self.version_stage = Some(version_stage.into());
-        self
-    }
-}
-
-/// An error occurred while retrieving a secret from Secrets Manager.
-#[derive(Debug, thiserror::Error)]
-pub enum SecretsManagerGetSecretValueError<E>
-where
-    E: ExtractError,
-{
-    /// The value could not be extracted with the provided implementation.
-    #[error("Failed to extract value.")]
-    ExtractFailed {
-        /// The underlying extract error.
-        cause: E,
-    },
-    /// An error occurred when calling the host Secrets Manager interface.
-    #[error(transparent)]
-    SecretsManagerError(#[from] aws_secrets::SecretsError),
-}
-
 impl SecretsManagerClient {
     /// Create a new Secrets Manager client.
-    pub fn new(credentials: &CredentialsProvider) -> Self {
-        Self {
-            client: aws_secrets::Client::new(credentials),
-        }
+    ///
+    /// Fails if a [`RetryPolicy::Custom`] is out of range.
+    ///
+    /// ```rust,no_run
+    /// use momento_functions_aws_auth::{CredentialsProvider, RetryPolicy};
+    /// use momento_functions_aws_secrets_manager::SecretsManagerClient;
+    ///
+    /// # fn client() -> Result<SecretsManagerClient, Box<dyn std::error::Error>> {
+    /// let credentials = CredentialsProvider::new("arn:aws:iam::123456789012:role/my-role", "us-west-2")?;
+    /// let client = SecretsManagerClient::new(&credentials, RetryPolicy::Standard)?;
+    /// # Ok(client)
+    /// # }
+    /// ```
+    pub fn new(
+        credentials: &CredentialsProvider,
+        retry: RetryPolicy,
+    ) -> Result<Self, RetryPolicyError> {
+        Ok(Self {
+            client: aws_secrets::Client::new(credentials, retry).map_err(RetryPolicyError::from)?,
+        })
     }
 
     /// Get a secret value from AWS Secrets Manager.
@@ -115,7 +80,8 @@ impl SecretsManagerClient {
                 version_id: request.version_id,
                 version_stage: request.version_stage,
                 allowed_staleness_seconds: allowed_staleness.as_secs(),
-            })?;
+            })
+            .map_err(SecretsError::from)?;
 
         // Normalize the secret to bytes regardless of which variant was returned.
         let secret_bytes = match response.secret {

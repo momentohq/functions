@@ -1,7 +1,7 @@
 use std::time::Duration;
 
-use momento_functions_serverless_cache::{self as cache, ConditionalSetResult, SetIfCondition};
 use momento_functions_guest_web::WebResult;
+use momento_functions_serverless_cache::{self as cache, ConditionalSetResult, SetIfCondition};
 use serde_json::Value;
 
 use crate::{
@@ -27,6 +27,7 @@ const PARTIQL_ACTIONS: &[&str] = &[
 /// `forward` sends a body to DynamoDB; it is the only part that differs
 /// between the proxy and federated Functions.
 pub fn dispatch(
+    cache_name: &str,
     target: &str,
     body: Vec<u8>,
     key_attributes: &KeyAttributes,
@@ -39,10 +40,10 @@ pub fn dispatch(
     };
 
     if target == "DynamoDB_20120810.GetItem" {
-        return get_item(&request, body, forward);
+        return get_item(cache_name, &request, body, forward);
     }
     if let Some(action) = WriteAction::from_target(target) {
-        return write(action, &request, body, key_attributes, forward);
+        return write(cache_name, action, &request, body, key_attributes, forward);
     }
     if PARTIQL_ACTIONS.contains(&target) {
         log::warn!("{target}: PartiQL writes are not invalidated; cached reads may be stale");
@@ -53,6 +54,7 @@ pub fn dispatch(
 }
 
 fn get_item(
+    cache_name: &str,
     request: &Value,
     body: Vec<u8>,
     forward: impl Fn(Vec<u8>) -> WebResult<CachedResponse>,
@@ -63,7 +65,7 @@ fn get_item(
     };
     let key = item.cache_key();
 
-    match cache::get::<Vec<u8>>(key.clone()) {
+    match cache::get::<Vec<u8>>(cache_name, key.clone()) {
         Ok(Some(hit)) if tombstone::is_tombstone(&hit) => {
             log::info!("GetItem: recently written; reading through without caching");
             return forward(body);
@@ -83,7 +85,7 @@ fn get_item(
     let response = forward(body)?;
     // Errors and throttles must reach the SDK every time so it can retry.
     if response.is_success() {
-        fill(key, &response);
+        fill(cache_name, key, &response);
     }
     Ok(response)
 }
@@ -91,12 +93,12 @@ fn get_item(
 /// Cache a GetItem response, but only into an absent key: a write that landed
 /// while this read was in flight has left a tombstone there, and this response
 /// may predate it.
-fn fill(key: Vec<u8>, response: &CachedResponse) {
+fn fill(cache_name: &str, key: Vec<u8>, response: &CachedResponse) {
     let value = match serde_json::to_vec(response) {
         Ok(value) => value,
         Err(e) => return log::warn!("GetItem: could not encode response: {e}"),
     };
-    match cache::set_if(key, value, GET_ITEM_TTL, SetIfCondition::Absent) {
+    match cache::set_if(cache_name, key, value, GET_ITEM_TTL, SetIfCondition::Absent) {
         Ok(ConditionalSetResult::Stored(())) => {}
         Ok(ConditionalSetResult::NotStored) => {
             log::info!("GetItem: not cached; item was written during the read")
@@ -106,6 +108,7 @@ fn fill(key: Vec<u8>, response: &CachedResponse) {
 }
 
 fn write(
+    cache_name: &str,
     action: WriteAction,
     request: &Value,
     body: Vec<u8>,
@@ -122,7 +125,7 @@ fn write(
         for item in items_to_invalidate(action, request, key_attributes) {
             let key = item.cache_key();
             log::info!("{action:?}: invalidate {}", String::from_utf8_lossy(&key));
-            tombstone::invalidate(key);
+            tombstone::invalidate(cache_name, key);
         }
     }
     result

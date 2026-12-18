@@ -8,13 +8,19 @@
 //! to describe the ABI.
 
 mod client;
+mod get_secret_value_request;
+mod secrets_error;
+mod secrets_manager_get_secret_value_error;
 
 /// Internal module for WIT bindings.
 #[doc(hidden)]
 pub mod wit;
 
-pub use client::{GetSecretValueRequest, SecretsManagerClient, SecretsManagerGetSecretValueError};
+pub use client::SecretsManagerClient;
+pub use get_secret_value_request::GetSecretValueRequest;
+pub use secrets_error::SecretsError;
+pub use secrets_manager_get_secret_value_error::SecretsManagerGetSecretValueError;
 
 pub use momento_functions_aws_auth::{
-    AuthError, Authorization, Credentials, CredentialsProvider, IamRole, provider,
+    AuthError, CredentialsProvider, RetryConfig, RetryPolicy, RetryPolicyError,
 };

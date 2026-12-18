@@ -1,0 +1,5 @@
+package momento:functions-aws-s3;
+
+world imports {
+    import momento:aws-s3/aws-s3@2.0.0;
+}

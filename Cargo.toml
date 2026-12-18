@@ -19,6 +19,7 @@ members = [
     "serverless-cache",
     "serverless-cache-list",
     "token",
+    "valkey",
 
     "examples/dynamodb-cache-core",
     "examples/dynamodb-cache-federated",
@@ -38,6 +39,7 @@ members = [
     "examples/sse-proxy",
     "examples/turbopuffer-index",
     "examples/turbopuffer-index-articles",
+    "examples/valkey-database",
     "examples/web-function",
     "examples/web-function-json-greeter",
     "examples/web-function-token-metadata",
@@ -47,7 +49,6 @@ members = [
 # `members` as it moves over.
 exclude = [
     "topic",
-    "valkey",
 
     "examples/token-vending-machine",
     "examples/turbopuffer-recommend-articles",

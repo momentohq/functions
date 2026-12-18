@@ -308,6 +308,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "example-valkey-database"
+version = "0.0.0"
+dependencies = [
+ "momento-functions-bytes",
+ "momento-functions-guest-web",
+ "momento-functions-valkey",
+ "serde",
+]
+
+[[package]]
 name = "example-web-function"
 version = "0.0.0"
 dependencies = [
@@ -621,6 +631,16 @@ version = "0.27.1"
 dependencies = [
  "serde",
  "serde_json",
+ "thiserror",
+ "wit-bindgen",
+]
+
+[[package]]
+name = "momento-functions-valkey"
+version = "0.27.1"
+dependencies = [
+ "momento-functions-bytes",
+ "serde",
  "thiserror",
  "wit-bindgen",
 ]

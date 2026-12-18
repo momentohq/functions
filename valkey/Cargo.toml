@@ -1,6 +1,6 @@
 [package]
 name = "momento-functions-valkey"
-description = "Host interfaces for Valkey cluster interactions"
+description = "Host interfaces for Valkey databases and clusters"
 version.workspace = true
 authors.workspace = true
 repository.workspace = true
@@ -15,3 +15,6 @@ momento-functions-bytes = { workspace = true }
 
 thiserror               = { workspace = true }
 wit-bindgen             = { workspace = true }
+
+[dev-dependencies]
+serde                   = { workspace = true }

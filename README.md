@@ -53,11 +53,22 @@ momento-functions-guest-web = { version = "0" }
 ```
 
 For an Event function, swap `guest-web` for `guest-event`. Other capabilities
-live in their own focused crates — add them as you go: `momento-functions-serverless-cache`,
-`momento-functions-http`, `momento-functions-token`, `momento-functions-topic`,
-`momento-functions-valkey`, `momento-functions-aws-s3`,
-`momento-functions-aws-secrets-manager`, `momento-functions-aws-auth`,
-`momento-functions-host-log`.
+live in their own focused crates — add them as you go:
+
+| Crate                                   | For                                                    |
+|-----------------------------------------|--------------------------------------------------------|
+| `momento-functions-serverless-cache`    | Scalar items in a Momento cache                        |
+| `momento-functions-serverless-cache-list` | Lists in a Momento cache                             |
+| `momento-functions-valkey`              | Valkey databases and managed clusters                  |
+| `momento-functions-http`                | Outbound HTTP requests                                 |
+| `momento-functions-token`               | Disposable Momento tokens                              |
+| `momento-functions-aws-auth`            | Credentials for the AWS crates, via an IAM role        |
+| `momento-functions-aws-ddb`             | DynamoDB                                               |
+| `momento-functions-aws-s3`              | S3                                                     |
+| `momento-functions-aws-secrets-manager` | Secrets Manager                                        |
+
+The `log` crate's macros go to the log destinations you give the function when you
+deploy it.
 
 ### Write a Function
 
@@ -96,9 +107,9 @@ fn greet(Json(request): Json<Request>) -> Json<Response> {
 }
 ```
 
-For a portfolio of more substantial v2 Functions — cache, Valkey, HTTP
-integrations (Turbopuffer, OpenAI), AWS S3 / Secrets Manager, disposable
-token vending, structured logging, Spawn — see [`examples/`](./examples/).
+For more substantial Functions — cache, Valkey, HTTP integrations (Turbopuffer,
+OpenAI), DynamoDB, S3 and Secrets Manager, disposable token vending, logging,
+event functions — see [`examples/`](./examples/).
 Each is its own minimal crate so you can copy a `Cargo.toml` as a starter.
 
 ### Build and deploy
@@ -107,53 +118,26 @@ Each is its own minimal crate so you can copy a `Cargo.toml` as a starter.
 
 **Deploy**
 
-First, base64 encode the function, then upload. Note that the path here includes "manage". The output from
-using `curl -v` should include an HTTP status code of 204.
+Deploying takes two calls to the Momento control plane:
 
-```bash
-MOMENTO_CACHE_NAME=your_cache
-
-base64_data=$(cat target/wasm32-wasip2/release/hello.wasm | base64)
-
-curl -v \
-  https://api.cache.$MOMENTO_CELL_HOSTNAME/functions/manage/$MOMENTO_CACHE_NAME/ping \
-  -XPUT \
-  -H "authorization: $MOMENTO_API_KEY" \
-  -H "Content-Type: application/json" \
-  --data "{\"inline_wasm\":\"$base64_data\"}"
-```
-
-Alternatively, you can use the [Momento CLI](https://github.com/momentohq/momento-cli),
-which will handle the encoding for you:
-
-```bash
-momento preview function put-function \
-   --cache-name "$MOMENTO_CACHE_NAME" \
-   --name ping \
-   --wasm-file target/wasm32-wasip2/release/hello.wasm
-```
+1. `PutWasm` uploads `target/wasm32-wasip2/release/hello.wasm`.
+2. `PutWebFunction` (or `PutEventFunction`) creates the function `ping`, or a new version
+   of it, from that wasm. This is where you set its environment variables and log
+   destinations.
 
 **Invoke**
 
-Invoke the function by sending a request directly to the function name.
+Invoke a web function by sending a request to its name.
 
 ```bash
-MOMENTO_CACHE_NAME=your_cache
-
 curl \
-  https://api.cache.$MOMENTO_CELL_HOSTNAME/functions/$MOMENTO_CACHE_NAME/ping \
+  https://api.functions.$MOMENTO_CELL_HOSTNAME/function/ping \
   -H "authorization: $MOMENTO_API_KEY" \
   -d 'ping'
 ```
 
-Alternatively, you can use the CLI:
-
-```bash
-momento preview function invoke-function \
-  --cache-name "$MOMENTO_CACHE_NAME" \
-  --name ping
-  --data 'ping'
-```
+Anything after the name, such as `/function/ping/some/path`, is passed to the function as
+its path.
 
 ### Going further
 

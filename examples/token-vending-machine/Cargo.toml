@@ -10,7 +10,6 @@ crate-type = ["cdylib"]
 [dependencies]
 momento-functions-bytes     = { workspace = true }
 momento-functions-guest-web = { workspace = true }
-momento-functions-host-log  = { workspace = true }
 momento-functions-token     = { workspace = true }
 
 log                         = { workspace = true }

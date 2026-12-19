@@ -13,9 +13,6 @@ members = [
     "guest-web",
     "http",
     "log",
-    "momento-functions",
-    "momento-functions-host",
-    "momento-functions-wit",
     "serverless-cache",
     "serverless-cache-list",
     "token",
@@ -37,6 +34,7 @@ members = [
     "examples/secrets-manager-get",
     "examples/serverless-cache-scalar",
     "examples/sse-proxy",
+    "examples/token-vending-machine",
     "examples/turbopuffer-index",
     "examples/turbopuffer-index-articles",
     "examples/turbopuffer-recommend-articles",
@@ -49,14 +47,6 @@ members = [
     "examples/web-function",
     "examples/web-function-json-greeter",
     "examples/web-function-token-metadata",
-]
-
-# Still on the interfaces that came before Functions Next. Each returns to
-# `members` as it moves over.
-exclude = [
-    "topic",
-
-    "examples/token-vending-machine",
 ]
 
 [workspace.package]
@@ -82,14 +72,11 @@ momento-functions-collections-common = { version = "0", path = "collections-comm
 momento-functions-event      = { version = "0", path = "event" }
 momento-functions-guest-event = { version = "0", path = "guest-event" }
 momento-functions-guest-web  = { version = "0", path = "guest-web" }
-momento-functions-host   = { version = "0", path = "momento-functions-host" }
 momento-functions-host-log = { version = "0", path = "log" }
 momento-functions-http   = { version = "0", path = "http" }
-momento-functions-log   = { version = "0", path = "momento-functions-log" }
 momento-functions-serverless-cache = { version = "0", path = "serverless-cache" }
 momento-functions-token  = { version = "0", path = "token" }
 momento-functions-valkey = { version = "0", path = "valkey" }
-momento-functions-wit   = { version = "0", path = "momento-functions-wit" }
 
 base64                  = { version = "0" }
 itertools               = { version = "0" }
@@ -99,5 +86,4 @@ serde_json              = { version = "1" }
 sha2                    = { version = "0" }
 tiktoken-rs             = { version = "0" }
 thiserror               = { version = "2" }
-time                    = { version = "0.3" }
 wit-bindgen             = { version = "0.55" }

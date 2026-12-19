@@ -1,19 +1,19 @@
 //! Recommends similar articles given a list of "preferred" article IDs.
-//! Looks up each article's embedding (cached in Momento Cache, refreshed
-//! from Turbopuffer on miss), averages the embeddings, then runs an ANN
-//! search excluding the seed articles. Filters out results whose cosine
-//! distance exceeds `MAXIMUM_COSINE_DISTANCE` to maintain quality.
+//! Looks up each article's embedding (cached in a Momento Serverless Cache,
+//! refreshed from Turbopuffer on miss), averages the embeddings, then runs an
+//! ANN search excluding the seed articles. Filters out results whose cosine
+//! distance exceeds `MAXIMUM_COSINE_DISTANCE` to maintain quality. Deploy it
+//! with an execution role that can read and write the cache.
 //!
-//! Required env vars: `TURBOPUFFER_REGION`, `TURBOPUFFER_NAMESPACE`,
-//! `TURBOPUFFER_API_KEY`. Optional: `TTL_SECONDS`.
+//! Required env vars: `CACHE_NAME`, `TURBOPUFFER_REGION`,
+//! `TURBOPUFFER_NAMESPACE`, `TURBOPUFFER_API_KEY`. Optional: `TTL_SECONDS`.
 
 use std::{collections::HashMap, time::Duration};
 
 use momento_functions_bytes::encoding::{Extract, Json};
+use momento_functions_guest_web::{WebError, WebResponse, WebResult, invoke};
+use momento_functions_http::{Method, Request as HttpRequest, invoke as http_invoke};
 use momento_functions_serverless_cache as cache;
-use momento_functions_guest_web::{WebEnvironment, WebError, WebResponse, WebResult, invoke};
-use momento_functions_host_log::{LogDestination, configure_logs};
-use momento_functions_http::{Request as HttpRequest, invoke as http_invoke};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -46,8 +46,8 @@ const MAXIMUM_COSINE_DISTANCE: f32 = 0.6;
 
 invoke!(get_recommended_articles);
 fn get_recommended_articles(Json(request): Json<Request>) -> WebResult<WebResponse> {
-    setup_logging()?;
-
+    let cache_name = std::env::var("CACHE_NAME")
+        .map_err(|_| WebError::message("Set CACHE_NAME to the cache this function should use"))?;
     let turbopuffer_api_key = format!(
         "Bearer {}",
         std::env::var("TURBOPUFFER_API_KEY").unwrap_or_default()
@@ -67,6 +67,7 @@ fn get_recommended_articles(Json(request): Json<Request>) -> WebResult<WebRespon
     let topk = topk.unwrap_or(10);
 
     let article_embeddings = get_article_embeddings(
+        &cache_name,
         article_ids.clone(),
         &turbopuffer_endpoint,
         &turbopuffer_api_key,
@@ -102,6 +103,7 @@ fn get_recommended_articles(Json(request): Json<Request>) -> WebResult<WebRespon
 }
 
 fn get_article_embeddings(
+    cache_name: &str,
     article_ids: Vec<String>,
     endpoint: &str,
     api_key: &str,
@@ -112,7 +114,7 @@ fn get_article_embeddings(
     for article_id in &article_ids {
         embeddings_map.insert(
             article_id.clone(),
-            get_article_embeddings_from_cache(article_id.clone())?,
+            get_article_embeddings_from_cache(cache_name, article_id.clone())?,
         );
     }
 
@@ -123,8 +125,13 @@ fn get_article_embeddings(
         .collect();
 
     if !cache_misses.is_empty() {
-        let fetched =
-            get_article_embeddings_from_turbopuffer(cache_misses, endpoint, api_key, ttl)?;
+        let fetched = get_article_embeddings_from_turbopuffer(
+            cache_name,
+            cache_misses,
+            endpoint,
+            api_key,
+            ttl,
+        )?;
         for (id, maybe_embedding) in fetched {
             embeddings_map.insert(id, maybe_embedding);
         }
@@ -141,8 +148,11 @@ fn get_article_embeddings(
     Ok(embeddings)
 }
 
-fn get_article_embeddings_from_cache(article_id: String) -> WebResult<Option<Vec<f32>>> {
-    match cache::get::<Vec<u8>>(article_id.clone())? {
+fn get_article_embeddings_from_cache(
+    cache_name: &str,
+    article_id: String,
+) -> WebResult<Option<Vec<f32>>> {
+    match cache::get::<Vec<u8>>(cache_name, article_id.clone())? {
         Some(hit) => {
             log::debug!("cache hit for key '{article_id}'");
             let embedding = hit
@@ -161,13 +171,14 @@ fn get_article_embeddings_from_cache(article_id: String) -> WebResult<Option<Vec
 }
 
 fn get_article_embeddings_from_turbopuffer(
+    cache_name: &str,
     article_ids: Vec<String>,
     endpoint: &str,
     api_key: &str,
     ttl: &Duration,
 ) -> WebResult<Vec<(String, Option<Vec<f32>>)>> {
     let response = http_invoke(
-        HttpRequest::new(endpoint, "POST")
+        HttpRequest::new(endpoint, Method::Post)
             .with_headers([
                 ("Authorization", api_key),
                 ("Content-Type", "application/json"),
@@ -193,7 +204,7 @@ fn get_article_embeddings_from_turbopuffer(
             ),
     )?;
     if response.status != 200 {
-        let bytes = response.body.into_bytes();
+        let bytes = response.body.into_bytes()?;
         return Err(WebError::message(format!(
             "Failed to get indexed embeddings: {}",
             String::from_utf8(bytes).unwrap_or_default()
@@ -206,7 +217,7 @@ fn get_article_embeddings_from_turbopuffer(
         if let Some(vector) = &row.vector {
             let bytes: Vec<u8> = vector.iter().flat_map(|f| f.to_le_bytes()).collect();
             log::debug!("setting in cache for {} with ttl {:?}", row.id, ttl);
-            cache::set(row.id.clone(), bytes, *ttl)?;
+            cache::set(cache_name, row.id.clone(), bytes, *ttl)?;
         }
         embeddings.push((row.id, row.vector.clone()));
     }
@@ -221,7 +232,7 @@ fn get_similar_articles_from_turbopuffer(
     api_key: &str,
 ) -> WebResult<Vec<QueryRow>> {
     let response = http_invoke(
-        HttpRequest::new(endpoint, "POST")
+        HttpRequest::new(endpoint, Method::Post)
             .with_headers([
                 ("Authorization", api_key),
                 ("Content-Type", "application/json"),
@@ -243,7 +254,7 @@ fn get_similar_articles_from_turbopuffer(
             ),
     )?;
     if response.status != 200 {
-        let bytes = response.body.into_bytes();
+        let bytes = response.body.into_bytes()?;
         return Err(WebError::message(format!(
             "Failed to search documents: {}",
             String::from_utf8(bytes).unwrap_or_default()
@@ -282,12 +293,6 @@ fn mean_vector(vectors: &[Vec<f32>]) -> Option<Vec<f32>> {
         *x *= inv_avg;
     }
     Some(result)
-}
-
-fn setup_logging() -> WebResult<()> {
-    let env = WebEnvironment::load();
-    configure_logs([LogDestination::topic(env.function_name()).into()])?;
-    Ok(())
 }
 
 // ---------------------------------------------------------------------------

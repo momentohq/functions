@@ -39,7 +39,13 @@ members = [
     "examples/sse-proxy",
     "examples/turbopuffer-index",
     "examples/turbopuffer-index-articles",
+    "examples/turbopuffer-recommend-articles",
+    "examples/turbopuffer-search",
+    "examples/turbopuffer-search-articles",
+    "examples/valkey-cluster-vector-index",
+    "examples/valkey-cluster-vector-search",
     "examples/valkey-database",
+    "examples/valkey-vector-embeddings",
     "examples/web-function",
     "examples/web-function-json-greeter",
     "examples/web-function-token-metadata",
@@ -51,12 +57,6 @@ exclude = [
     "topic",
 
     "examples/token-vending-machine",
-    "examples/turbopuffer-recommend-articles",
-    "examples/turbopuffer-search",
-    "examples/turbopuffer-search-articles",
-    "examples/valkey-cluster-vector-index",
-    "examples/valkey-cluster-vector-search",
-    "examples/valkey-vector-embeddings",
 ]
 
 [workspace.package]

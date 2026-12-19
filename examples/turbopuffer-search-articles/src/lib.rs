@@ -1,17 +1,17 @@
 //! After indexing articles with `turbopuffer-index-articles`, query them by
-//! text. The query embedding is fetched from OpenAI on miss and cached in
-//! Momento Cache to keep response latency low.
+//! text. The query embedding is fetched from OpenAI on miss and cached in a
+//! Momento Serverless Cache to keep response latency low. Deploy it with an
+//! execution role that can read and write that cache.
 //!
-//! Required env vars: `OPENAI_API_KEY`, `TURBOPUFFER_REGION`,
+//! Required env vars: `CACHE_NAME`, `OPENAI_API_KEY`, `TURBOPUFFER_REGION`,
 //! `TURBOPUFFER_NAMESPACE`, `TURBOPUFFER_API_KEY`. Optional: `TTL_SECONDS`.
 
 use std::time::Duration;
 
 use momento_functions_bytes::encoding::{Extract, Json};
+use momento_functions_guest_web::{WebError, WebResponse, WebResult, invoke};
+use momento_functions_http::{Method, Request as HttpRequest, invoke as http_invoke};
 use momento_functions_serverless_cache as cache;
-use momento_functions_guest_web::{WebEnvironment, WebError, WebResponse, WebResult, invoke};
-use momento_functions_host_log::{LogDestination, configure_logs};
-use momento_functions_http::{Request as HttpRequest, invoke as http_invoke};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -68,15 +68,15 @@ const DEFAULT_TTL_SECONDS: u64 = 30;
 
 invoke!(search);
 fn search(Json(request): Json<Request>) -> WebResult<WebResponse> {
-    setup_logging()?;
-
+    let cache_name = std::env::var("CACHE_NAME")
+        .map_err(|_| WebError::message("Set CACHE_NAME to the cache this function should use"))?;
     let Request {
         query,
         topk,
         include_attributes,
         filters,
     } = request;
-    let embeddings = get_cached_query_embedding(query)?;
+    let embeddings = get_cached_query_embedding(&cache_name, query)?;
     let topk = topk.unwrap_or(5);
     let include_attributes = include_attributes.unwrap_or_default();
 
@@ -92,7 +92,7 @@ fn search(Json(request): Json<Request>) -> WebResult<WebResponse> {
 
     log::debug!("querying turbopuffer with topk={topk}, include_attributes={include_attributes:?}");
     let response = http_invoke(
-        HttpRequest::new(turbopuffer_endpoint, "POST")
+        HttpRequest::new(turbopuffer_endpoint, Method::Post)
             .with_headers([
                 ("Authorization", turbopuffer_api_key.as_str()),
                 ("Content-Type", "application/json"),
@@ -111,7 +111,7 @@ fn search(Json(request): Json<Request>) -> WebResult<WebResponse> {
     )?;
 
     if response.status != 200 {
-        let body = response.body.into_bytes();
+        let body = response.body.into_bytes()?;
         let message = format!(
             "Failed to search documents: {}",
             String::from_utf8(body).unwrap_or_default()
@@ -129,9 +129,9 @@ fn search(Json(request): Json<Request>) -> WebResult<WebResponse> {
         .with_body(response_body)?)
 }
 
-fn get_cached_query_embedding(query: String) -> WebResult<Vec<f32>> {
+fn get_cached_query_embedding(cache_name: &str, query: String) -> WebResult<Vec<f32>> {
     log::debug!("Checking if embeddings are already cached for \"{query}\"");
-    if let Some(hit) = cache::get::<Vec<u8>>(query.clone())? {
+    if let Some(hit) = cache::get::<Vec<u8>>(cache_name, query.clone())? {
         log::debug!("cache hit");
         return Ok(hit
             .as_chunks::<4>()
@@ -159,7 +159,7 @@ fn get_cached_query_embedding(query: String) -> WebResult<Vec<f32>> {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(DEFAULT_TTL_SECONDS);
-    cache::set(query, bytes, Duration::from_secs(ttl))?;
+    cache::set(cache_name, query, bytes, Duration::from_secs(ttl))?;
     Ok(embedding.embedding)
 }
 
@@ -169,7 +169,7 @@ fn get_embeddings(query: String) -> WebResult<Vec<EmbeddingData>> {
 
     let openai_api_key = std::env::var("OPENAI_API_KEY").unwrap_or_default();
     let response = http_invoke(
-        HttpRequest::new("https://api.openai.com/v1/embeddings", "POST")
+        HttpRequest::new("https://api.openai.com/v1/embeddings", Method::Post)
             .with_header("authorization", format!("Bearer {openai_api_key}"))
             .with_header("content-type", "application/json")
             .with_body(
@@ -184,12 +184,6 @@ fn get_embeddings(query: String) -> WebResult<Vec<EmbeddingData>> {
     let Json(EmbeddingResponse { mut data }) = Json::<EmbeddingResponse>::extract(response.body)?;
     data.sort_by_key(|d| d.index);
     Ok(data)
-}
-
-fn setup_logging() -> WebResult<()> {
-    let env = WebEnvironment::load();
-    configure_logs([LogDestination::topic(env.function_name()).into()])?;
-    Ok(())
 }
 
 // ---------------------------------------------------------------------------

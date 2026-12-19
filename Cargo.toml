@@ -3,6 +3,9 @@ resolver = "2"
 
 members = [
     "aws-auth",
+    "aws-ddb",
+    "aws-s3",
+    "aws-secrets-manager",
     "bytes",
     "collections-common",
     "event",
@@ -18,6 +21,9 @@ members = [
     "token",
     "valkey",
 
+    "examples/dynamodb-cache-core",
+    "examples/dynamodb-cache-federated",
+    "examples/dynamodb-cache-proxy",
     "examples/environment-variables",
     "examples/event-function",
     "examples/event-function-json",
@@ -26,6 +32,9 @@ members = [
     "examples/logging",
     "examples/logging-extended",
     "examples/reading-and-sending-headers",
+    "examples/s3-get",
+    "examples/s3-put",
+    "examples/secrets-manager-get",
     "examples/serverless-cache-scalar",
     "examples/sse-proxy",
     "examples/turbopuffer-index",
@@ -35,6 +44,7 @@ members = [
     "examples/turbopuffer-search-articles",
     "examples/valkey-cluster-vector-index",
     "examples/valkey-cluster-vector-search",
+    "examples/valkey-database",
     "examples/valkey-vector-embeddings",
     "examples/web-function",
     "examples/web-function-json-greeter",
@@ -44,18 +54,8 @@ members = [
 # Still on the interfaces that came before Functions Next. Each returns to
 # `members` as it moves over.
 exclude = [
-    "aws-ddb",
-    "aws-s3",
-    "aws-secrets-manager",
     "topic",
 
-    "examples/dynamodb-accelerator",
-    "examples/dynamodb-cache-core",
-    "examples/dynamodb-cache-federated",
-    "examples/dynamodb-cache-proxy",
-    "examples/s3-get",
-    "examples/s3-put",
-    "examples/secrets-manager-get",
     "examples/token-vending-machine",
 ]
 

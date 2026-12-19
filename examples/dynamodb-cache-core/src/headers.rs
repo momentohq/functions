@@ -1,19 +1,13 @@
-use std::collections::HashMap;
+use momento_functions_bytes::Fields;
 
 use crate::BadRequest;
 
-/// Look up a header case-insensitively. A missing header is the caller's
-/// mistake, so it's a (non-retryable) 400 rather than a 500.
-pub fn require_header(
-    header: &str,
-    headers: &HashMap<String, String>,
-) -> Result<String, BadRequest> {
-    headers
-        .iter()
-        .find_map(|(name, value)| name.eq_ignore_ascii_case(header).then(|| value.to_string()))
-        .ok_or_else(|| {
-            BadRequest::new("MissingHeaderException", format!("Missing {header} header"))
-        })
+/// A missing header is the caller's mistake, so it's a (non-retryable) 400
+/// rather than a 500.
+pub fn require_header(header: &str, headers: &Fields) -> Result<String, BadRequest> {
+    headers.get(header).ok_or_else(|| {
+        BadRequest::new("MissingHeaderException", format!("Missing {header} header"))
+    })
 }
 
 /// Hop-by-hop headers (RFC 7230 §6.1) describe the caller's connection to this
@@ -53,14 +47,11 @@ pub fn forwardable(headers: &[(String, String)]) -> Vec<(String, String)> {
 }
 
 /// Copy `headers`, dropping every header named in `excluded` (case-insensitive).
-pub fn without_headers(
-    headers: &HashMap<String, String>,
-    excluded: &[&str],
-) -> Vec<(String, String)> {
+pub fn without_headers(headers: &Fields, excluded: &[&str]) -> Vec<(String, String)> {
     headers
-        .iter()
+        .entries()
+        .into_iter()
         .filter(|(name, _)| !excluded.iter().any(|e| name.eq_ignore_ascii_case(e)))
-        .map(|(name, value)| (name.clone(), value.clone()))
         .collect()
 }
 

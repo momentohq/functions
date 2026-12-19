@@ -1,6 +1,6 @@
-use momento_functions_bytes::Data;
+use momento_functions_bytes::{Data, encoding::Encode};
 
-use crate::{CommandBuilder, wit::momento::valkey::valkey};
+use crate::CommandError;
 
 /// A complete Valkey command, ready to send.
 ///
@@ -38,6 +38,11 @@ impl Command {
             command: command_name.into(),
             arguments: Vec::new(),
         }
+    }
+
+    /// A builder that already has the key every typed method's command starts with.
+    pub(crate) fn keyed(command_name: &str, key: impl Into<Data>) -> CommandBuilder {
+        Self::builder(command_name).with(key)
     }
 
     /// Create a `GET` command.
@@ -84,11 +89,66 @@ impl From<&str> for Command {
     }
 }
 
-impl From<Command> for valkey::Command {
-    fn from(command: Command) -> Self {
-        valkey::Command {
-            command: command.command,
-            arguments: command.arguments.into_iter().map(Into::into).collect(),
+impl From<CommandBuilder> for Command {
+    fn from(b: CommandBuilder) -> Self {
+        Self {
+            command: b.command,
+            arguments: b.arguments,
         }
+    }
+}
+
+/// A builder for fully custom Valkey commands.
+///
+/// Obtain one via [`Command::builder`].
+pub struct CommandBuilder {
+    command: String,
+    arguments: Vec<Data>,
+}
+
+impl CommandBuilder {
+    /// Append an argument to the command.
+    ///
+    /// Your contract for argument types and ordering is between you and Valkey —
+    /// nothing here is validated.
+    pub fn argument(&mut self, argument: impl Into<Data>) -> &mut Self {
+        self.arguments.push(argument.into());
+        self
+    }
+
+    pub(crate) fn with(mut self, argument: impl Into<Data>) -> Self {
+        self.argument(argument);
+        self
+    }
+
+    pub(crate) fn with_all(mut self, arguments: impl IntoIterator<Item = impl Into<Data>>) -> Self {
+        self.arguments.extend(arguments.into_iter().map(Into::into));
+        self
+    }
+
+    pub(crate) fn with_value<V: Encode>(self, value: V) -> Result<Self, CommandError<V::Error>> {
+        Ok(self.with(value.try_serialize().map_err(CommandError::Value)?))
+    }
+
+    pub(crate) fn with_values<V: Encode>(
+        self,
+        values: impl IntoIterator<Item = V>,
+    ) -> Result<Self, CommandError<V::Error>> {
+        values.into_iter().try_fold(self, Self::with_value)
+    }
+}
+
+#[cfg(test)]
+impl CommandBuilder {
+    /// The command as it would be typed, for asserting on.
+    pub(crate) fn words(self) -> String {
+        let arguments = self.arguments.into_iter().map(|argument| {
+            String::from_utf8(argument.into_bytes().expect("inline data is readable"))
+                .expect("test arguments are text")
+        });
+        std::iter::once(self.command)
+            .chain(arguments)
+            .collect::<Vec<_>>()
+            .join(" ")
     }
 }

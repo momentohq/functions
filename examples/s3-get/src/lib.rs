@@ -1,13 +1,16 @@
-use momento_functions_aws_auth::{Authorization, IamRole, provider};
-use momento_functions_aws_s3::S3Client;
+//! Reads a JSON object from S3 by federating into an IAM role.
+//!
+//! Env:
+//! - `ROLE_ARN`: the IAM role Momento federates into to read the bucket.
+//! - `AWS_REGION`: the bucket's region, e.g. `us-west-2`.
+
+use momento_functions_aws_s3::{CredentialsProvider, RetryPolicy, S3Client};
 use momento_functions_bytes::encoding::Json;
-use momento_functions_guest_web::{WebEnvironment, WebResponse, WebResult, invoke};
-use momento_functions_host_log::{LogDestination, configure_logs};
+use momento_functions_guest_web::{WebError, WebResponse, WebResult, invoke};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Deserialize)]
 struct Request {
-    role_arn: String,
     bucket: String,
     key: String,
 }
@@ -27,16 +30,9 @@ struct MyStructure {
 
 invoke!(s3_get);
 fn s3_get(Json(request): Json<Request>) -> WebResult<WebResponse> {
-    let env = WebEnvironment::load();
-    configure_logs([LogDestination::topic(env.function_name()).into()])?;
-
-    let credentials = provider(
-        &Authorization::Federated(IamRole {
-            role_arn: request.role_arn,
-        }),
-        "us-west-2",
-    )?;
-    let client = S3Client::new(&credentials);
+    let credentials =
+        CredentialsProvider::new(&require_env("ROLE_ARN")?, &require_env("AWS_REGION")?)?;
+    let client = S3Client::new(&credentials, RetryPolicy::Standard)?;
 
     log::info!(
         "getting object from s3, bucket {}, key {}",
@@ -79,4 +75,8 @@ fn s3_get(Json(request): Json<Request>) -> WebResult<WebResponse> {
             message: format!("Found: {response:?}"),
             metadata,
         }))?)
+}
+
+fn require_env(name: &str) -> WebResult<String> {
+    std::env::var(name).map_err(|_| WebError::message(format!("Missing {name} env var")))
 }

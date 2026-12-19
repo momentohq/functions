@@ -1,0 +1,5 @@
+package momento:functions-aws-ddb;
+
+world imports {
+    import momento:aws-ddb/aws-ddb@2.0.0;
+}

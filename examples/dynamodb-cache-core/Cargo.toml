@@ -5,10 +5,11 @@ edition.workspace = true
 publish = false
 
 [dependencies]
-momento-functions-serverless-cache     = { workspace = true }
-momento-functions-guest-web = { workspace = true }
-momento-functions-http      = { workspace = true }
+momento-functions-bytes            = { workspace = true }
+momento-functions-guest-web        = { workspace = true }
+momento-functions-http             = { workspace = true }
+momento-functions-serverless-cache = { workspace = true }
 
-log                         = { workspace = true }
-serde                       = { workspace = true }
-serde_json                  = { workspace = true }
+log                                = { workspace = true }
+serde                              = { workspace = true }
+serde_json                         = { workspace = true }

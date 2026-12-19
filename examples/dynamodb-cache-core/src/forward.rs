@@ -1,5 +1,5 @@
 use momento_functions_guest_web::WebResult;
-use momento_functions_http::{Authorization, Request, invoke};
+use momento_functions_http::{Authorization, Method, Request, invoke};
 
 use crate::{CachedResponse, headers::forwardable};
 
@@ -11,14 +11,14 @@ pub fn forward(
     body: Vec<u8>,
     authorization: Authorization,
 ) -> WebResult<CachedResponse> {
-    let request = Request::new(url, "POST")
+    let request = Request::new(url, Method::Post)
         .with_headers(forwardable(headers))
         .with_body(body)
         .with_authorization(authorization);
     let response = invoke(request)?;
     Ok(CachedResponse {
         status: response.status,
-        headers: response.headers,
-        body: response.body.into_bytes(),
+        headers: response.headers.entries(),
+        body: response.body.into_bytes()?,
     })
 }
